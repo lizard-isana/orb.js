@@ -19,6 +19,17 @@ module, and browser UMD builds.
 npm install @lizard-isana/orb
 ```
 
+## Numerical corrections since 3.1.1
+
+[PR #35](https://github.com/lizard-isana/orb.js/pull/35) corrects the sign of
+the second longitude nutation term (Meeus, chapter 22). Nutation can change
+by up to 2.64 arcseconds. This affects apparent sidereal time (including the
+legacy `gmst()` alias), apparent positions and horizontal coordinates.
+The [lunar coefficients](https://pymeeus.readthedocs.io/en/latest/_modules/pymeeus/Moon.html)
+also change lunar distance by up to 20 m and refine new moon timing.
+`Orb.Constant.Mars.mass` is now [6.417 × 10²³ kg](https://ssd.jpl.nasa.gov/planets/phys_par.html),
+one tenth of the previous value. The gravitational parameter is unchanged.
+
 ## Choose an API surface
 
 The package has two complementary API surfaces:

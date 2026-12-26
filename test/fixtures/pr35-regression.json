@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "source": "orb.js",
+  "sourceVersion": "26a61cd (PR #35)",
+  "procedure": "Record Nutation and Time.gast for legacy-time-obliquity-baseline dates and Observation.azel at the site and dates of horizons-topocentric-tokyo-2026-07-18. Record Luna.latlng distance at the Meeus 47.a input and Luna.phase far enough from J2000 to resolve the fourth-order anomaly correction.",
+  "instant": "UTC keys and lunar inputs below",
+  "timeScale": "UTC input, legacy TT conversion",
+  "frame": "Apparent of date and local horizontal",
+  "center": "Geocentric lunar quantities and Tokyo observer",
+  "units": {
+    "nutation": "degree",
+    "gast": "hour",
+    "azimuth": "degree",
+    "elevation": "degree",
+    "distance": "km",
+    "phase": "day"
+  },
+  "accuracy": "Regression values only. ERFA, Meeus and Horizons provide independent accuracy tests.",
+  "tolerance": {
+    "timeAbsolute": 0,
+    "angleDeg": 1e-9,
+    "rangeKm": 0.000001,
+    "phaseDays": 1e-9
+  },
+  "time": {
+    "1400-06-01T12:34:56.789Z": {
+      "nutation": 0.0016114922086471646,
+      "gast": 5.8165387301197455
+    },
+    "1582-10-04T00:00:00.000Z": {
+      "nutation": 0.004434770818414206,
+      "gast": 1.4736469770684661
+    },
+    "1582-10-15T00:00:00.000Z": {
+      "nutation": 0.004434512736399282,
+      "gast": 1.5393567798388856
+    },
+    "1900-06-01T00:00:00.000Z": {
+      "nutation": 0.0043474256405808594,
+      "gast": 16.60136758860441
+    },
+    "2000-01-01T12:00:00.000Z": {
+      "nutation": -0.003897597263413997,
+      "gast": 18.697136157065255
+    },
+    "2026-07-18T06:00:00.000Z": {
+      "nutation": 0.002548710762075937,
+      "gast": 1.7378525618249687
+    }
+  },
+  "observer": {
+    "moon": {
+      "2026-07-18T00:00:00Z": {
+        "azimuth": 86.28823275167798,
+        "elevation": 2.8310330795175243,
+        "distance": 375717.3529320721
+      },
+      "2026-07-18T06:00:00Z": {
+        "azimuth": 176.5152106851454,
+        "elevation": 57.41379575875868,
+        "distance": 372209.6339001756
+      },
+      "2026-07-18T12:00:00Z": {
+        "azimuth": 268.9847473347746,
+        "elevation": 3.9736365075510007,
+        "distance": 378640.4251263787
+      },
+      "2026-07-18T18:00:00Z": {
+        "azimuth": 347.7070826071522,
+        "elevation": -53.796824051017644,
+        "distance": 385805.79734994913
+      },
+      "2026-07-19T00:00:00Z": {
+        "azimuth": 85.01592330356335,
+        "elevation": -9.709661313915802,
+        "distance": 383229.6792737545
+      }
+    },
+    "sun": {
+      "2026-07-18T00:00:00Z": {
+        "azimuth": 100.33654690173093,
+        "elevation": 50.7540665864912,
+        "distance": 152034312.85844198
+      },
+      "2026-07-18T06:00:00Z": {
+        "azimuth": 264.1194405457354,
+        "elevation": 45.630921875495396,
+        "distance": 152032432.50323194
+      },
+      "2026-07-18T12:00:00Z": {
+        "azimuth": 318.1867961476378,
+        "elevation": -20.90064535571506,
+        "distance": 152036970.52972916
+      },
+      "2026-07-18T18:00:00Z": {
+        "azimuth": 46.80582684273131,
+        "elevation": -17.346339144048265,
+        "distance": 152034248.12182567
+      },
+      "2026-07-19T00:00:00Z": {
+        "azimuth": 100.56241026530944,
+        "elevation": 50.64754653399518,
+        "distance": 152025014.96235102
+      }
+    },
+    "mars": {
+      "2026-07-18T00:00:00Z": {
+        "azimuth": 193.6024687594126,
+        "elevation": 76.33787957428584,
+        "distance": 306891572.545294
+      },
+      "2026-07-18T06:00:00Z": {
+        "azimuth": 290.3266428045941,
+        "elevation": 10.122758742236876,
+        "distance": 306763117.8475602
+      },
+      "2026-07-18T12:00:00Z": {
+        "azimuth": 3.882174084751739,
+        "elevation": -31.867526577861128,
+        "distance": 306633735.2921665
+      },
+      "2026-07-18T18:00:00Z": {
+        "azimuth": 73.37236840046216,
+        "elevation": 15.643267234024693,
+        "distance": 306494427.19901884
+      },
+      "2026-07-19T00:00:00Z": {
+        "azimuth": 194.62692197942377,
+        "elevation": 76.38260949640072,
+        "distance": 306355389.1829883
+      }
+    }
+  },
+  "moon": {
+    "distanceUtc": "1992-04-11T23:59:01.816Z",
+    "distance": 368409.680486525,
+    "phaseUtc": "2400-01-01T00:00:00Z",
+    "phase": 3.999138329643756
+  }
+}

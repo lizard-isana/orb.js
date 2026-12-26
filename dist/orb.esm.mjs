@@ -63,7 +63,7 @@ const Constant = {
   "Mars":{
     "radius":6794.4/2,
     "obliquity":25,
-    "mass":Number("6.417E+24"),
+    "mass":Number("6.417E+23"),
     "gm":42828.9
   },
   "Jupiter":{
@@ -290,7 +290,7 @@ const Obliquity = (date) => {
 const Nutation = (date) => {
   const rad = Constant.RAD;
   const coef = ObliquityCoef(date);
-  const nutation = (-17.2 / 3600) * Math.sin(coef.omega * rad) - (-1.32 / 3600) * Math.sin(2 * coef.L0 * rad) - (0.23 / 3600) * Math.sin(2 * coef.L1 * rad) + (0.21 / 3600) * Math.sin(2 * coef.omega * rad);
+  const nutation = (-17.2 / 3600) * Math.sin(coef.omega * rad) - (1.32 / 3600) * Math.sin(2 * coef.L0 * rad) - (0.23 / 3600) * Math.sin(2 * coef.L1 * rad) + (0.21 / 3600) * Math.sin(2 * coef.omega * rad);
   return nutation;
 };
 
@@ -15262,7 +15262,7 @@ const newMoonJde = (k) => {
   var m0 = 2.5534 + 29.10535670 * k - 0.0000014 * t2 - 0.00000011 * t3;
   m0 = RoundAngle(m0);
   //Moon's mean anomary at the time;
-  var m1 = 201.5643 + 385.81693528 * k + 0.0107582 * t2 + 0.00001238 * t3 - 0.000000011 * t4;
+  var m1 = 201.5643 + 385.81693528 * k + 0.0107582 * t2 + 0.00001238 * t3 - 0.000000058 * t4;
   m1 = RoundAngle(m1);
   //Moon's argument of latitude
   var f = 160.7108 + 390.67050284 * k - 0.0016118 * t2 - 0.00000227 * t3 + 0.000000011 * t4;
@@ -15530,7 +15530,7 @@ class Moon{
 }
 const LunaTerms = {
   LR: [
-    [0, 0, 1, 0, 6288774, -20905335],
+    [0, 0, 1, 0, 6288774, -20905355],
     [2, 0, -1, 0, 1274027, -3699111],
     [2, 0, 0, 0, 658314, -2955968],
     [0, 0, 2, 0, 213618, -569925],
