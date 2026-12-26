@@ -4,6 +4,7 @@ const assert = require('assert');
 const Orb = require('../../dist/orb.js');
 const { test } = require('../helpers/harness.js');
 const { loadReferenceFixture } = require('../helpers/reference-fixture.js');
+const CORRECTED = loadReferenceFixture('pr35-regression.json');
 
 const ERFA = loadReferenceFixture('erfa-2.0.1.5.json');
 const MEEUS = loadReferenceFixture('meeus-2ed.json');
@@ -57,7 +58,7 @@ test('Time.tt_minus_utc uses the leap second table', () => {
   assert.ok(Math.abs(dt1900) < 10, '1900: ' + dt1900);
 });
 
-test('legacy time and obliquity values survive dependency refactoring exactly', () => {
+test('time and obliquity match legacy values with corrected nutation and GAST', () => {
   for (const reference of LEGACY_TIME.cases) {
     const date = new Date(reference.iso);
     const time = new Orb.Time(date);
@@ -66,10 +67,10 @@ test('legacy time and obliquity values survive dependency refactoring exactly', 
     assert.strictEqual(time.tt_minus_utc(), reference.ttMinusUtc, reference.iso + ' ttMinusUtc');
     assert.strictEqual(time.jd_tt(), reference.jdTt, reference.iso + ' jdTt');
     assert.strictEqual(Orb.MeanObliquity(date), reference.meanObliquity, reference.iso + ' mean obliquity');
-    assert.strictEqual(Orb.Nutation(date), reference.nutation, reference.iso + ' nutation');
+    assert.strictEqual(Orb.Nutation(date), CORRECTED.time[reference.iso].nutation, reference.iso + ' nutation');
     assert.strictEqual(Orb.Obliquity(date), reference.obliquity, reference.iso + ' obliquity');
     assert.strictEqual(time.gmst82(), reference.gmst82, reference.iso + ' gmst82');
-    assert.strictEqual(time.gast(), reference.gast, reference.iso + ' gast');
+    assert.strictEqual(time.gast(), CORRECTED.time[reference.iso].gast, reference.iso + ' gast');
   }
 });
 

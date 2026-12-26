@@ -4,9 +4,23 @@ const assert = require('assert');
 const Orb = require('../../dist/orb.js');
 const { test } = require('../helpers/harness.js');
 const { loadReferenceFixture } = require('../helpers/reference-fixture.js');
+const CORRECTED = loadReferenceFixture('pr35-regression.json');
 
 const HORIZONS_SUN = loadReferenceFixture('horizons-sun-2026-07-18.json');
 const MEEUS = loadReferenceFixture('meeus-2ed.json');
+
+test('Mars mass in kg agrees with JPL at four significant figures', () => {
+  assert.strictEqual(Orb.Constant.Mars.mass, 6.417e23);
+});
+
+test('Luna preserves corrected distance and new moon anomaly terms', () => {
+  const moon = new Orb.Luna();
+  const ref = CORRECTED.moon;
+  const distance = moon.latlng(new Date(ref.distanceUtc)).distance;
+  assert.ok(Math.abs(distance - ref.distance) < CORRECTED.tolerance.rangeKm, 'distance=' + distance);
+  const phase = moon.phase(new Date(ref.phaseUtc));
+  assert.ok(Math.abs(phase - ref.phase) < CORRECTED.tolerance.phaseDays, 'phase=' + phase);
+});
 
 test('Luna.latlng reproduces Meeus example 47.a (1992 Apr 12.0 TD)', () => {
   const date = new Date(MEEUS.moon.utcDateInput);

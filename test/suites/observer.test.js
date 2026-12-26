@@ -5,6 +5,7 @@ const Orb = require('../../dist/orb.js');
 const { test } = require('../helpers/harness.js');
 const { ISS_TLE } = require('../helpers/sgp4-fixtures.js');
 const { loadReferenceFixture } = require('../helpers/reference-fixture.js');
+const CORRECTED = loadReferenceFixture('pr35-regression.json');
 
 const observer = { latitude: 35.0, longitude: 139.0, altitude: 0 };
 const HORIZONS = loadReferenceFixture('horizons-topocentric-tokyo-2026-07-18.json');
@@ -221,7 +222,7 @@ const horizonsBodies = {
 };
 
 for (const [name, rows] of Object.entries(HORIZONS.bodies)) {
-  test('Observation legacy baseline and Horizons envelope: ' + name, () => {
+  test('Observation corrected baseline and Horizons envelope: ' + name, () => {
     const site = {
       latitude: HORIZONS.site.latitudeDeg,
       longitude: HORIZONS.site.longitudeDeg,
@@ -232,21 +233,21 @@ for (const [name, rows] of Object.entries(HORIZONS.bodies)) {
 
     for (const row of rows) {
       const actual = observation.azel(new Date(row.utc));
-      const baseline = row.legacyBaseline;
+      const baseline = CORRECTED.observer[name][row.utc];
       assert.ok(
-        Math.abs(angleDifference(actual.azimuth, baseline.azDeg))
-          < HORIZONS.tolerance.m6ObserverCorrectionAngleDeg,
-        row.utc + ' legacy azimuth exceeded the M6 correction envelope'
+        Math.abs(angleDifference(actual.azimuth, baseline.azimuth))
+          < CORRECTED.tolerance.angleDeg,
+        row.utc + ' azimuth changed from the corrected baseline'
       );
       assert.ok(
-        Math.abs(actual.elevation - baseline.elDeg)
-          < HORIZONS.tolerance.m6ObserverCorrectionAngleDeg,
-        row.utc + ' legacy elevation exceeded the M6 correction envelope'
+        Math.abs(actual.elevation - baseline.elevation)
+          < CORRECTED.tolerance.angleDeg,
+        row.utc + ' elevation changed from the corrected baseline'
       );
       assert.ok(
-        Math.abs(actual.distance - baseline.rangeKm)
-          < HORIZONS.tolerance.m6ObserverCorrectionRangeKm,
-        row.utc + ' legacy range exceeded the M6 correction envelope'
+        Math.abs(actual.distance - baseline.distance)
+          < CORRECTED.tolerance.rangeKm,
+        row.utc + ' range changed from the corrected baseline'
       );
 
       const azResidual = angleDifference(actual.azimuth, row.azDeg)

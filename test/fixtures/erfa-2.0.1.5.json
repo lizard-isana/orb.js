@@ -17,7 +17,7 @@
     "modernAngleRad": 1e-14,
     "modernMatrixComponent": 1e-13,
     "legacyMeanObliquityArcsec": 0.1,
-    "legacyNutationLongitudeArcsec": 2.5,
+    "legacyNutationLongitudeArcsec": 0.2,
     "legacyNutationObliquityArcsec": 0.1
   },
   "cases": [

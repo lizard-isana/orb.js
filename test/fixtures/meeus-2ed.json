@@ -13,11 +13,11 @@
     "latitude": "degrees",
     "distance": "km"
   },
-  "accuracy": "Published worked-example precision. The orb.js lunar model uses a four-term nutation approximation, so its longitude tolerance includes the approximately two-arcsecond model difference from the full nutation used by Meeus.",
+  "accuracy": "Published worked-example precision. The orb.js lunar model uses a four-term nutation approximation, with a longitude residual of about 0.11 arcsecond for example 47.a after the sign correction in PR #35.",
   "tolerance": {
     "meanSiderealSeconds": 0.001,
-    "apparentSiderealSeconds": 0.2,
-    "moonLongitudeDeg": 0.002,
+    "apparentSiderealSeconds": 0.02,
+    "moonLongitudeDeg": 0.0001,
     "moonLatitudeDeg": 0.0001,
     "moonDistanceKm": 0.5
   },
