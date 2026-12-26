@@ -43,7 +43,7 @@ export const Constant = {
   "Mars":{
     "radius":6794.4/2,
     "obliquity":25,
-    "mass":Number("6.417E+24"),
+    "mass":Number("6.417E+23"),
     "gm":42828.9
   },
   "Jupiter":{
