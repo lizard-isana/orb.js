@@ -60,6 +60,6 @@ export const Obliquity = (date) => {
 export const Nutation = (date) => {
   const rad = Constant.RAD;
   const coef = ObliquityCoef(date)
-  const nutation = (-17.20 / 3600) * Math.sin(coef.omega * rad) - (-1.32 / 3600) * Math.sin(2 * coef.L0 * rad) - (0.23 / 3600) * Math.sin(2 * coef.L1 * rad) + (0.21 / 3600) * Math.sin(2 * coef.omega * rad);
+  const nutation = (-17.20 / 3600) * Math.sin(coef.omega * rad) - (1.32 / 3600) * Math.sin(2 * coef.L0 * rad) - (0.23 / 3600) * Math.sin(2 * coef.L1 * rad) + (0.21 / 3600) * Math.sin(2 * coef.omega * rad);
   return nutation;
 }
