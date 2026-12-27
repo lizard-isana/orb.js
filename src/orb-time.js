@@ -1,3 +1,4 @@
+import {legacyJulianDate} from './time/legacy-jd.js';
 import {Constant} from './orb-core.js';
 import {Nutation, Obliquity} from './orb-obliquity.js';
 
@@ -49,27 +50,7 @@ export class Time {
     return this.hours / 24 + this.minutes / 1440 + this.seconds / 86400 + this.milliseconds / 86400000;
   }
 
-  // Meeus, J. 1998. Astronomical Algorithms (2nd ed.). Willmann-Bell.
-  jd = () => {
-    let year = this.year;
-    let month = this.month;;
-    let day = this.day;
-    let time_in_day = this.time_in_day()
-    if (month <= 2) {
-      year = year - 1;
-      month = month + 12;
-    }
-    const julian_day = Math.trunc(365.25*(year+4716))+Math.trunc(30.6001*(month+1))+day-1524.5;
-    let transition_offset;
-    if (julian_day < 2299160.5) {
-      transition_offset = 0;
-    } else {
-      const tmp = Math.trunc(year/100);
-      transition_offset = 2-tmp+Math.trunc(tmp/4);
-    }
-    const jd = julian_day + transition_offset + time_in_day;
-    return jd;
-  }
+  jd = () => legacyJulianDate(this.year, this.month, this.day, this.time_in_day());
 
   //Greenwich Mean Sidereal Time (IAU 1982 model) in hours. This is also the
   //rotation angle that pairs with the TEME frame of SGP4 (Vallado,
@@ -197,8 +178,9 @@ export class Time {
 
   doy = () =>  {
     const d = this.date
-    const d0 = Date.UTC(d.getUTCFullYear() - 1, 11, 31, 0, 0, 0);
-    const doy = (d.getTime() - d0) / (1000 * 60 * 60 * 24);
-    return doy
+    // Date.UTC interprets years 0..99 as 1900..1999.
+    const start = new Date(0);
+    start.setUTCFullYear(d.getUTCFullYear(), 0, 1);
+    return 1 + (d.getTime() - start.getTime()) / 86400000;
   }
 }

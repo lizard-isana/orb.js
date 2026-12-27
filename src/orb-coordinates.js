@@ -27,12 +27,12 @@ const normalizeEpoch = (epoch) => {
   return normalized === 'j2000' ? 'j2000' : 'of_date';
 }
 
-const resolveObliquityForEpoch = ({ date = null, epoch = 'of_date' } = {}) => {
-  const targetDate = date instanceof Date ? date : new Date(date ? date : Date.now());
-  const referenceDate = normalizeEpoch(epoch) === 'j2000'
-    ? J2000Epoch
-    : targetDate;
-  return Obliquity(referenceDate);
+// Mean obliquity at J2000.0 (IAU 1976), without nutation.
+const J2000_MEAN_OBLIQUITY = 84381.448 / 3600;
+
+const resolveObliquityForEpoch = ({ date, epoch }) => {
+  if (normalizeEpoch(epoch) === 'j2000') return J2000_MEAN_OBLIQUITY;
+  return Obliquity(date instanceof Date ? date : new Date(date ?? Date.now()));
 }
 
 const heliocentricDistanceUnit = (ecliptic) => {
@@ -118,7 +118,7 @@ export const EclipticJ2000ToDate = (vector, date) => {
   const theta = (2004.3109 * t - 0.42665 * t * t - 0.041833 * t * t * t) * arcsecond;
 
   // J2000 ecliptic -> J2000 equatorial.
-  const obliquityJ2000 = (23 + 26.0 / 60 + 21.448 / 3600) * rad;
+  const obliquityJ2000 = J2000_MEAN_OBLIQUITY * rad;
   const ex = vector.x;
   const ey = Math.cos(obliquityJ2000) * vector.y - Math.sin(obliquityJ2000) * vector.z;
   const ez = Math.sin(obliquityJ2000) * vector.y + Math.cos(obliquityJ2000) * vector.z;
@@ -330,7 +330,7 @@ export const EclipticToEquatorial = function (parameter) {
 export const EclipticToEquatorialJ2000 = function (parameter) {
   const date = parameter.date;
   const ecliptic = geocentricEcliptic(parameter);
-  const obliquity = MeanObliquity(J2000Epoch);
+  const obliquity = J2000_MEAN_OBLIQUITY;
   const equatorial = rotateEclipticToEquatorial({ ecliptic: ecliptic, obliquity: obliquity });
   return copyCenterMetadata({
     'x': equatorial.x,

@@ -19,7 +19,22 @@ module, and browser UMD builds.
 npm install @lizard-isana/orb
 ```
 
-## Numerical corrections since 3.1.1
+## Numerical changes since 3.1.2
+
+- Kepler propagation and lunar positions use TT consistently. Convert UTC
+  epochs with `Time.jd_tt()`. Cartesian conversion now supports parabolic
+  and singular orbits. Supply a periapsis time or an epoch and mean anomaly.
+- Observations with distances require explicit distance units. SGP4 throws
+  on orbital decay. Legacy Julian dates reject the omitted October 1582
+  labels. Fractional day-of-year works in years 1–100.
+- J2000 plane conversions agree on mean obliquity. Refraction rejects
+  temperatures at or below −273 °C. Maximum searches compare every
+  resolved peak and both endpoints within one evaluation budget.
+
+See the [English](usage.en.md) and [Japanese](usage.ja.md) guides for
+migration details.
+
+## Numerical corrections in 3.1.2
 
 [PR #35](https://github.com/lizard-isana/orb.js/pull/35) corrects the sign of
 the second longitude nutation term (Meeus, chapter 22). Nutation can change

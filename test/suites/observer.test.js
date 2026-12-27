@@ -5,6 +5,7 @@ const Orb = require('../../dist/orb.js');
 const { test } = require('../helpers/harness.js');
 const { ISS_TLE } = require('../helpers/sgp4-fixtures.js');
 const { loadReferenceFixture } = require('../helpers/reference-fixture.js');
+const LUNAR_TT = loadReferenceFixture('lunar-tt-regression.json');
 const CORRECTED = loadReferenceFixture('pr35-regression.json');
 
 const observer = { latitude: 35.0, longitude: 139.0, altitude: 0 };
@@ -230,23 +231,25 @@ for (const [name, rows] of Object.entries(HORIZONS.bodies)) {
     };
     const observation = new Orb.Observation({ observer: site, target: horizonsBodies[name]() });
     const tolerance = HORIZONS.tolerance.bodies[name];
+    const baselineRows = name === 'moon' ? LUNAR_TT.observer : CORRECTED.observer[name];
+    const regression = name === 'moon' ? LUNAR_TT.tolerance : CORRECTED.tolerance;
 
     for (const row of rows) {
       const actual = observation.azel(new Date(row.utc));
-      const baseline = CORRECTED.observer[name][row.utc];
+      const baseline = baselineRows[row.utc];
       assert.ok(
         Math.abs(angleDifference(actual.azimuth, baseline.azimuth))
-          < CORRECTED.tolerance.angleDeg,
+          < regression.angleDeg,
         row.utc + ' azimuth changed from the corrected baseline'
       );
       assert.ok(
         Math.abs(actual.elevation - baseline.elevation)
-          < CORRECTED.tolerance.angleDeg,
+          < regression.angleDeg,
         row.utc + ' elevation changed from the corrected baseline'
       );
       assert.ok(
         Math.abs(actual.distance - baseline.distance)
-          < CORRECTED.tolerance.rangeKm,
+          < regression.rangeKm,
         row.utc + ' range changed from the corrected baseline'
       );
 
@@ -266,3 +269,21 @@ for (const [name, rows] of Object.entries(HORIZONS.bodies)) {
     }
   });
 }
+
+test('Observation requires one distance unit and keeps supported velocity labels', () => {
+  const date = new Date('2026-07-18T00:00:00Z');
+  const observe = (target) => new Orb.Observation({ observer, target }).azel(date);
+  const radec = { ra: 4, dec: 20, distance: 7000 };
+  const rect = { x: 7000, y: 0, z: 0, coordinate_keywords: 'equatorial rectangular' };
+  for (const unit_keywords of [undefined, 'm', 'km/s', 'km au', 'au/day', 'km m', 'kilometers']) {
+    for (const target of [radec, rect]) {
+      assert.throws(() => observe({ ...target, unit_keywords }), /unit_keywords/);
+    }
+  }
+  for (const unit_keywords of ['km km/s', 'degree hour km', 'hours degree km']) {
+    const target = { ...radec, unit_keywords };
+    assert.deepStrictEqual(observe(target), observe({ ...radec, unit_keywords: 'km' }));
+  }
+  assert.ok(Number.isFinite(observe({ ...rect, unit_keywords: 'au au/d' }).distance));
+  assert.ok(Number.isFinite(observe({ ra: 4, dec: 20 }).elevation));
+});

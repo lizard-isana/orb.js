@@ -138,7 +138,7 @@ export class SGP4{
     var now_sec = Date.UTC(time.year, time.month - 1, time.day, time.hours, time.minutes, time.seconds, time.milliseconds);
     var tsince = (now_sec - this.ParseEpoch().getTime()) / (60 * 1000);
     var result = sgp4(this.sgp4, tsince);
-    if (result == null) {
+    if (result == null || this.sgp4.error !== 0) {
       throw new Error("SGP4 propagation failed (error " + this.sgp4.error + "): " + this.sgp4.error_message);
     }
     return result;

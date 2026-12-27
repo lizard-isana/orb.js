@@ -88,14 +88,14 @@ export class Luna{
 
   getTerrestrialTimeDate = (date) => {
     var time = new Time(date);
-    return new Date(date.getTime() + time.delta_t() * 1000);
+    return new Date(date.getTime() + time.tt_minus_utc() * 1000);
   }
 
   latlng = (date) => {
-    var tt_date = this.getTerrestrialTimeDate(date);
-    var time = new Time(tt_date)
+    // The series needs TT. Nutation and Obliquity convert their UTC input internally.
+    var time = new Time(date)
     var rad = Constant.RAD;
-    var jd = time.jd();
+    var jd = time.jd_tt();
 
     //ephemeris days from the epch J2000.0
     var t = (jd - 2451545.0) / 36525;
@@ -195,8 +195,8 @@ export class Luna{
     var true_longitude = (L1 / rad) % 360 + (sigma_l) / 1000000;
     var latitude = (sigma_b) / 1000000;
     var distance = 385000.56 + sigma_r / 1000;
-    var nutation = Nutation(tt_date);
-    var obliquity = Obliquity(tt_date);
+    var nutation = Nutation(date);
+    var obliquity = Obliquity(date);
     var apparent_longitude = true_longitude + nutation;
     var longitude = apparent_longitude;
     return {

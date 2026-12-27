@@ -1,28 +1,15 @@
+import {legacyJulianDate} from './time/legacy-jd.js';
 import {Constant} from './orb-core.js';
 import {ttMinusUtc} from './time/scales.js';
 
 const JulianDateTt = (date) => {
-  let year = date.getUTCFullYear();
-  let month = date.getUTCMonth() + 1;
-  const day = date.getUTCDate();
   const time_in_day = date.getUTCHours() / 24
     + date.getUTCMinutes() / 1440
     + date.getUTCSeconds() / 86400
     + date.getUTCMilliseconds() / 86400000;
-  if (month <= 2) {
-    year = year - 1;
-    month = month + 12;
-  }
-  const julian_day = Math.trunc(365.25 * (year + 4716))
-    + Math.trunc(30.6001 * (month + 1)) + day - 1524.5;
-  let transition_offset;
-  if (julian_day < 2299160.5) {
-    transition_offset = 0;
-  } else {
-    const tmp = Math.trunc(year / 100);
-    transition_offset = 2 - tmp + Math.trunc(tmp / 4);
-  }
-  const jd = julian_day + transition_offset + time_in_day;
+  const jd = legacyJulianDate(
+    date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate(), time_in_day
+  );
   return jd + ttMinusUtc(date.getTime()) / 86400;
 }
 

@@ -183,6 +183,12 @@ test('Horizons Moon, Sun, and Mars topocentric fixtures meet M3 tolerances', () 
   }
 });
 
+test('refraction rejects a zero or negative temperature denominator', () => {
+  for (const temperature of [-273.15, -273.1, -273]) {
+    assert.throws(() => atmosphericRefraction(0, { pressure: 1010, temperature }), /temperature/);
+  }
+});
+
 test('invalid model and option combinations fail explicitly', () => {
   const instant = AstroInstant.fromISO('2026-07-18T00:00:00Z');
   assert.throws(() => tokyo.observe(moon, instant, { frameModel: 'iau1976-1980' }), /frameModel/);
