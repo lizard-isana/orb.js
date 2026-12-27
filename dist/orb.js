@@ -118,25 +118,8 @@
     return str.slice(0 - length)
   };
 
-  // Meeus, Astronomical Algorithms, ch. 7. The legacy API switches from
-  // Julian to Gregorian labels. AstroInstant uses the Unix timeline instead.
-  function legacyJulianDate(year, month, day, fraction) {
-    if (year === 1582 && month === 10 && day >= 5 && day <= 14) {
-      throw new RangeError('Legacy Julian date: 1582-10-05 through 1582-10-14 are omitted');
-    }
-    const gregorian = year > 1582
-      || (year === 1582 && (month > 10 || (month === 10 && day >= 15)));
-    if (month <= 2) {
-      year -= 1;
-      month += 12;
-    }
-    const century = Math.floor(year / 100);
-    const offset = gregorian ? 2 - century + Math.floor(century / 4) : 0;
-    return Math.floor(365.25 * (year + 4716))
-      + Math.floor(30.6001 * (month + 1)) + day - 1524.5 + offset + fraction;
-  }
-
-  const LEAP_SECONDS$1 = Object.freeze([
+  // Effective UTC date and TAI - UTC in seconds since 1972.
+  const LEAP_SECONDS = Object.freeze([
     [Date.UTC(1972, 0, 1), 10],
     [Date.UTC(1972, 6, 1), 11],
     [Date.UTC(1973, 0, 1), 12],
@@ -166,6 +149,34 @@
     [Date.UTC(2015, 6, 1), 36],
     [Date.UTC(2017, 0, 1), 37]
   ]);
+
+  // Each API has its own historical Delta T fallback before the first entry.
+  // Recent dates usually need just the last row.
+  function taiMinusUtc(ms) {
+    if (ms < LEAP_SECONDS[0][0]) return null;
+    for (let i = LEAP_SECONDS.length - 1; i > 0; i--) {
+      if (ms >= LEAP_SECONDS[i][0]) return LEAP_SECONDS[i][1];
+    }
+    return LEAP_SECONDS[0][1];
+  }
+
+  // Meeus, Astronomical Algorithms, ch. 7. The legacy API switches from
+  // Julian to Gregorian labels. AstroInstant uses the Unix timeline instead.
+  function legacyJulianDate(year, month, day, fraction) {
+    if (year === 1582 && month === 10 && day >= 5 && day <= 14) {
+      throw new RangeError('Legacy Julian date: 1582-10-05 through 1582-10-14 are omitted');
+    }
+    const gregorian = year > 1582
+      || (year === 1582 && (month > 10 || (month === 10 && day >= 15)));
+    if (month <= 2) {
+      year -= 1;
+      month += 12;
+    }
+    const century = Math.floor(year / 100);
+    const offset = gregorian ? 2 - century + Math.floor(century / 4) : 0;
+    return Math.floor(365.25 * (year + 4716))
+      + Math.floor(30.6001 * (month + 1)) + day - 1524.5 + offset + fraction;
+  }
 
   function deltaT(year, month = 6) {
     if (!Number.isFinite(year) || !Number.isFinite(month)) {
@@ -243,16 +254,12 @@
     if (!Number.isFinite(utcMs)) {
       throw new TypeError('ttMinusUtc: UTC milliseconds must be finite');
     }
-    if (utcMs < LEAP_SECONDS$1[0][0]) {
+    const offset = taiMinusUtc(utcMs);
+    if (offset === null) {
       const date = new Date(utcMs);
       return deltaT(date.getUTCFullYear(), date.getUTCMonth() + 1);
     }
-    let taiMinusUtc = LEAP_SECONDS$1[0][1];
-    for (const [effectiveMs, offset] of LEAP_SECONDS$1) {
-      if (utcMs < effectiveMs) break;
-      taiMinusUtc = offset;
-    }
-    return 32.184 + taiMinusUtc;
+    return 32.184 + offset;
   }
 
   const JulianDateTt = (date) => {
@@ -280,8 +287,9 @@
     }
   };
 
-  const MeanObliquity = (date) => {
-    const coef = ObliquityCoef(date);
+  const MeanObliquity = (date) => meanFromCoefficients(ObliquityCoef(date));
+
+  const meanFromCoefficients = (coef) => {
     return 23 + 26.0 / 60 + 21.448 / 3600 -
       (46.8150 / 3600) * coef.t -
       (0.00059 / 3600) * coef.t * coef.t +
@@ -291,7 +299,7 @@
   const Obliquity = (date) => {
     const rad = Constant.RAD;
     const coef = ObliquityCoef(date);
-    const mean_obliquity = MeanObliquity(date);
+    const mean_obliquity = meanFromCoefficients(coef);
     const obliquity_delta = (9.20 / 3600) * Math.cos(coef.omega * rad) + (0.57 / 3600) * Math.cos(2 * coef.L0 * rad) + (0.10 / 3600) * Math.cos(2 * coef.L1 * rad) - (0.09 / 3600) * Math.cos(2 * coef.omega * rad);
     const obliquity = mean_obliquity + obliquity_delta;
     return obliquity;
@@ -303,38 +311,6 @@
     const nutation = (-17.2 / 3600) * Math.sin(coef.omega * rad) - (1.32 / 3600) * Math.sin(2 * coef.L0 * rad) - (0.23 / 3600) * Math.sin(2 * coef.L1 * rad) + (0.21 / 3600) * Math.sin(2 * coef.omega * rad);
     return nutation;
   };
-
-  //TAI-UTC offset (leap seconds) since 1972: [effective date (ms), seconds]
-  const LEAP_SECONDS = [
-    [Date.UTC(1972, 0, 1), 10],
-    [Date.UTC(1972, 6, 1), 11],
-    [Date.UTC(1973, 0, 1), 12],
-    [Date.UTC(1974, 0, 1), 13],
-    [Date.UTC(1975, 0, 1), 14],
-    [Date.UTC(1976, 0, 1), 15],
-    [Date.UTC(1977, 0, 1), 16],
-    [Date.UTC(1978, 0, 1), 17],
-    [Date.UTC(1979, 0, 1), 18],
-    [Date.UTC(1980, 0, 1), 19],
-    [Date.UTC(1981, 6, 1), 20],
-    [Date.UTC(1982, 6, 1), 21],
-    [Date.UTC(1983, 6, 1), 22],
-    [Date.UTC(1985, 6, 1), 23],
-    [Date.UTC(1988, 0, 1), 24],
-    [Date.UTC(1990, 0, 1), 25],
-    [Date.UTC(1991, 0, 1), 26],
-    [Date.UTC(1992, 6, 1), 27],
-    [Date.UTC(1993, 6, 1), 28],
-    [Date.UTC(1994, 6, 1), 29],
-    [Date.UTC(1996, 0, 1), 30],
-    [Date.UTC(1997, 6, 1), 31],
-    [Date.UTC(1999, 0, 1), 32],
-    [Date.UTC(2006, 0, 1), 33],
-    [Date.UTC(2009, 0, 1), 34],
-    [Date.UTC(2012, 6, 1), 35],
-    [Date.UTC(2015, 6, 1), 36],
-    [Date.UTC(2017, 0, 1), 37]
-  ];
 
   class Time {
     constructor(date = new Date()) {
@@ -398,19 +374,8 @@
       //been inserted since 2017 and the CGPM plans to discontinue them by 2035.
       //Before 1972 UTC in its present form did not exist; fall back to the
       //delta_t() polynomial, which estimates TT-UT1.
-      const ms = this.date.getTime();
-      if (ms < LEAP_SECONDS[0][0]) {
-        return this.delta_t();
-      }
-      let tai_utc = LEAP_SECONDS[0][1];
-      for (let i = 0; i < LEAP_SECONDS.length; i++) {
-        if (ms >= LEAP_SECONDS[i][0]) {
-          tai_utc = LEAP_SECONDS[i][1];
-        } else {
-          break;
-        }
-      }
-      return 32.184 + tai_utc;
+      const offset = taiMinusUtc(this.date.getTime());
+      return offset === null ? this.delta_t() : 32.184 + offset;
     }
 
     //Julian date in Terrestrial Time: the time argument for ephemeris series
@@ -1186,6 +1151,19 @@
     }, equatorial)
   };
 
+  const equatorialRectangular = (ecliptic, obliquity, date) => {
+    const equatorial = rotateEclipticToEquatorial({ ecliptic: ecliptic, obliquity: obliquity });
+    return copyCenterMetadata({
+      'x': equatorial.x,
+      'y': equatorial.y,
+      'z': equatorial.z,
+      'date': date,
+      "coordinate_keywords": "equatorial rectangular",
+      "center_keywords": ecliptic.center_keywords || "earth",
+      "unit_keywords": ecliptic.unit_keywords != undefined ? ecliptic.unit_keywords : ""
+    }, ecliptic)
+  };
+
   const EclipticToEquatorial = function (parameter) {
     // ecliptic rectangular(x,y,z) to equatorial rectangular(x,y,z)
     const date = parameter.date;
@@ -1195,48 +1173,21 @@
       ecliptic = EclipticJ2000ToDate(ecliptic, date);
     }
     const obliquity = Obliquity(parameter.date);
-    const equatorial = rotateEclipticToEquatorial({ ecliptic: ecliptic, obliquity: obliquity });
-    return copyCenterMetadata({
-      'x': equatorial.x,
-      'y': equatorial.y,
-      'z': equatorial.z,
-      'date': date,
-      "coordinate_keywords": "equatorial rectangular",
-      "center_keywords": ecliptic.center_keywords || "earth",
-      "unit_keywords": ecliptic.unit_keywords != undefined ? ecliptic.unit_keywords : ""
-    }, ecliptic)
+    return equatorialRectangular(ecliptic, obliquity, date);
   };
 
   const EclipticToEquatorialJ2000 = function (parameter) {
     const date = parameter.date;
     const ecliptic = geocentricEcliptic(parameter);
     const obliquity = J2000_MEAN_OBLIQUITY;
-    const equatorial = rotateEclipticToEquatorial({ ecliptic: ecliptic, obliquity: obliquity });
-    return copyCenterMetadata({
-      'x': equatorial.x,
-      'y': equatorial.y,
-      'z': equatorial.z,
-      'date': date,
-      "coordinate_keywords": "equatorial rectangular",
-      "center_keywords": ecliptic.center_keywords || "earth",
-      "unit_keywords": ecliptic.unit_keywords != undefined ? ecliptic.unit_keywords : ""
-    }, ecliptic)
+    return equatorialRectangular(ecliptic, obliquity, date);
   };
 
   const EclipticToEquatorialOfDate = function (parameter) {
     const date = parameter.date;
     const ecliptic = EclipticJ2000ToDate(geocentricEcliptic(parameter), date);
     const obliquity = Obliquity(date);
-    const rect = rotateEclipticToEquatorial({ ecliptic: ecliptic, obliquity: obliquity });
-    return copyCenterMetadata({
-      'x': rect.x,
-      'y': rect.y,
-      'z': rect.z,
-      'date': date,
-      "coordinate_keywords": "equatorial rectangular",
-      "center_keywords": ecliptic.center_keywords || "earth",
-      "unit_keywords": ecliptic.unit_keywords != undefined ? ecliptic.unit_keywords : ""
-    }, ecliptic)
+    return equatorialRectangular(ecliptic, obliquity, date);
   };
 
   function requireVector$1(value, label = 'vector') {
@@ -1626,7 +1577,7 @@
       var rad = Constant.RAD;
       var jd = time.jd_tt();
 
-      //ephemeris days from the epch J2000.0
+      // Julian centuries since J2000.0.
       var t = (jd - 2451545.0) / 36525;
       var t2 = t * t;
       var t3 = t * t * t;
@@ -1649,78 +1600,34 @@
       var A3 = (313.45 + 481266.484 * t);
       A3 = RoundAngle(A3) * rad;
 
-      const SigmaL = () => {
-        var result = 0;
-        var terms = LunaTerms.LR;
-        var terms_length = terms.length;
-        for (var i = 0; i < terms_length; i++) {
-          var coef = terms[i][4];
-          var multi = [terms[i][0], terms[i][1], terms[i][2], terms[i][3]];
-          if (Math.abs(multi[1]) == 1) {
-            var e_coef = e;
-          } else if (Math.abs(multi[1]) == 2) {
-            var e_coef = e * e;
-          } else {
-            var e_coef = 1;
-          }
-          var asin = multi[0] * D0 + multi[1] * M0 + multi[2] * M1 + multi[3] * F0;
-          result += coef * Math.sin(asin) * e_coef;
-        }
-        result += 3958 * Math.sin(A1);
-        result += 1962 * Math.sin(L1 - F0);
-        result += 318 * Math.sin(A2);
-        return result;
-      };
+      // Longitude and distance share the argument in each row of Meeus table 47.A.
+      const argument = row => row[0] * D0 + row[1] * M0 + row[2] * M1 + row[3] * F0;
+      const eccentricityFactor = m => m === 1 ? e : m === 2 ? e * e : 1;
+      let sigma_l = 0;
+      let sigma_r = 0;
+      for (let i = 0; i < LunaTerms.LR.length; i++) {
+        const row = LunaTerms.LR[i];
+        const angle = argument(row);
+        const factor = eccentricityFactor(Math.abs(row[1]));
+        sigma_l += row[4] * Math.sin(angle) * factor;
+        sigma_r += row[5] * Math.cos(angle) * factor;
+      }
+      sigma_l += 3958 * Math.sin(A1);
+      sigma_l += 1962 * Math.sin(L1 - F0);
+      sigma_l += 318 * Math.sin(A2);
 
-      const SigmaR = function () {
-        var result = 0;
-        var terms = LunaTerms.LR;
-        var terms_length = terms.length;
-        for (var i = 0; i < terms_length; i++) {
-          var coef = terms[i][5];
-          var multi = [terms[i][0], terms[i][1], terms[i][2], terms[i][3]];
-          if (Math.abs(multi[1]) == 1) {
-            var e_coef = e;
-          } else if (Math.abs(multi[1]) == 2) {
-            var e_coef = e * e;
-          } else {
-            var e_coef = 1;
-          }
-          var acos = multi[0] * D0 + multi[1] * M0 + multi[2] * M1 + multi[3] * F0;
-          result += coef * Math.cos(acos) * e_coef;
-        }
-        return result;
-      };
+      let sigma_b = 0;
+      for (let i = 0; i < LunaTerms.B.length; i++) {
+        const row = LunaTerms.B[i];
+        sigma_b += row[4] * Math.sin(argument(row)) * eccentricityFactor(Math.abs(row[1]));
+      }
+      sigma_b += -2235 * Math.sin(L1);
+      sigma_b += 382 * Math.sin(A3);
+      sigma_b += 175 * Math.sin(A1 - F0);
+      sigma_b += 175 * Math.sin(A1 + F0);
+      sigma_b += 127 * Math.sin(L1 - M1);
+      sigma_b += -115 * Math.sin(L1 + M1);
 
-      const SigmaB = function () {
-        var result = 0;
-        var terms = LunaTerms.B;
-        var terms_length = terms.length;
-        for (var i = 0; i < terms_length; i++) {
-          var coef = terms[i][4];
-          var multi = [terms[i][0], terms[i][1], terms[i][2], terms[i][3]];
-          if (Math.abs(multi[1]) == 1) {
-            var e_coef = e;
-          } else if (Math.abs(multi[1]) == 2) {
-            var e_coef = e * e;
-          } else {
-            var e_coef = 1;
-          }
-          var asin = multi[0] * D0 + multi[1] * M0 + multi[2] * M1 + multi[3] * F0;
-          result += coef * Math.sin(asin) * e_coef;
-        }
-        result += -2235 * Math.sin(L1);
-        result += 382 * Math.sin(A3);
-        result += 175 * Math.sin(A1 - F0);
-        result += 175 * Math.sin(A1 + F0);
-        result += 127 * Math.sin(L1 - M1);
-        result += -115 * Math.sin(L1 + M1);
-        return result;
-      };
-
-      var sigma_l = SigmaL();
-      var sigma_r = SigmaR();
-      var sigma_b = SigmaB();
       var true_longitude = (L1 / rad) % 360 + (sigma_l) / 1000000;
       var latitude = (sigma_b) / 1000000;
       var distance = 385000.56 + sigma_r / 1000;

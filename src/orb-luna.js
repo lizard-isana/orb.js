@@ -97,7 +97,7 @@ export class Luna{
     var rad = Constant.RAD;
     var jd = time.jd_tt();
 
-    //ephemeris days from the epch J2000.0
+    // Julian centuries since J2000.0.
     var t = (jd - 2451545.0) / 36525;
     var t2 = t * t;
     var t3 = t * t * t;
@@ -120,78 +120,34 @@ export class Luna{
     var A3 = (313.45 + 481266.484 * t);
     A3 = RoundAngle(A3) * rad;
 
-    const SigmaL = () => {
-      var result = 0;
-      var terms = LunaTerms.LR;
-      var terms_length = terms.length;
-      for (var i = 0; i < terms_length; i++) {
-        var coef = terms[i][4];
-        var multi = [terms[i][0], terms[i][1], terms[i][2], terms[i][3]]
-        if (Math.abs(multi[1]) == 1) {
-          var e_coef = e;
-        } else if (Math.abs(multi[1]) == 2) {
-          var e_coef = e * e;
-        } else {
-          var e_coef = 1;
-        }
-        var asin = multi[0] * D0 + multi[1] * M0 + multi[2] * M1 + multi[3] * F0;
-        result += coef * Math.sin(asin) * e_coef;
-      }
-      result += 3958 * Math.sin(A1);
-      result += 1962 * Math.sin(L1 - F0);
-      result += 318 * Math.sin(A2);
-      return result;
+    // Longitude and distance share the argument in each row of Meeus table 47.A.
+    const argument = row => row[0] * D0 + row[1] * M0 + row[2] * M1 + row[3] * F0;
+    const eccentricityFactor = m => m === 1 ? e : m === 2 ? e * e : 1;
+    let sigma_l = 0;
+    let sigma_r = 0;
+    for (let i = 0; i < LunaTerms.LR.length; i++) {
+      const row = LunaTerms.LR[i];
+      const angle = argument(row);
+      const factor = eccentricityFactor(Math.abs(row[1]));
+      sigma_l += row[4] * Math.sin(angle) * factor;
+      sigma_r += row[5] * Math.cos(angle) * factor;
     }
+    sigma_l += 3958 * Math.sin(A1);
+    sigma_l += 1962 * Math.sin(L1 - F0);
+    sigma_l += 318 * Math.sin(A2);
 
-    const SigmaR = function () {
-      var result = 0;
-      var terms = LunaTerms.LR;
-      var terms_length = terms.length;
-      for (var i = 0; i < terms_length; i++) {
-        var coef = terms[i][5];
-        var multi = [terms[i][0], terms[i][1], terms[i][2], terms[i][3]]
-        if (Math.abs(multi[1]) == 1) {
-          var e_coef = e;
-        } else if (Math.abs(multi[1]) == 2) {
-          var e_coef = e * e;
-        } else {
-          var e_coef = 1;
-        }
-        var acos = multi[0] * D0 + multi[1] * M0 + multi[2] * M1 + multi[3] * F0
-        result += coef * Math.cos(acos) * e_coef;
-      }
-      return result;
+    let sigma_b = 0;
+    for (let i = 0; i < LunaTerms.B.length; i++) {
+      const row = LunaTerms.B[i];
+      sigma_b += row[4] * Math.sin(argument(row)) * eccentricityFactor(Math.abs(row[1]));
     }
+    sigma_b += -2235 * Math.sin(L1);
+    sigma_b += 382 * Math.sin(A3);
+    sigma_b += 175 * Math.sin(A1 - F0);
+    sigma_b += 175 * Math.sin(A1 + F0);
+    sigma_b += 127 * Math.sin(L1 - M1);
+    sigma_b += -115 * Math.sin(L1 + M1);
 
-    const SigmaB = function () {
-      var result = 0;
-      var terms = LunaTerms.B;
-      var terms_length = terms.length;
-      for (var i = 0; i < terms_length; i++) {
-        var coef = terms[i][4];
-        var multi = [terms[i][0], terms[i][1], terms[i][2], terms[i][3]]
-        if (Math.abs(multi[1]) == 1) {
-          var e_coef = e;
-        } else if (Math.abs(multi[1]) == 2) {
-          var e_coef = e * e;
-        } else {
-          var e_coef = 1;
-        }
-        var asin = multi[0] * D0 + multi[1] * M0 + multi[2] * M1 + multi[3] * F0
-        result += coef * Math.sin(asin) * e_coef;
-      }
-      result += -2235 * Math.sin(L1)
-      result += 382 * Math.sin(A3)
-      result += 175 * Math.sin(A1 - F0)
-      result += 175 * Math.sin(A1 + F0)
-      result += 127 * Math.sin(L1 - M1)
-      result += -115 * Math.sin(L1 + M1)
-      return result;
-    }
-
-    var sigma_l = SigmaL();
-    var sigma_r = SigmaR();
-    var sigma_b = SigmaB();
     var true_longitude = (L1 / rad) % 360 + (sigma_l) / 1000000;
     var latitude = (sigma_b) / 1000000;
     var distance = 385000.56 + sigma_r / 1000;
