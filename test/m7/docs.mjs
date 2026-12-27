@@ -45,19 +45,23 @@ function runNode(consumer, args) {
   return result.stdout.trim();
 }
 
-test('public Markdown links resolve locally', () => {
+function checkLocalLinks(root) {
   for (const filename of DOCS) {
-    const source = fs.readFileSync(path.join(ROOT, filename), 'utf8');
+    const source = fs.readFileSync(path.join(root, filename), 'utf8');
     const links = source.matchAll(/\[[^\]]*\]\(([^)]+)\)/g);
     for (const [, target] of links) {
       if (/^(?:https?:|mailto:|#)/.test(target)) continue;
       const pathname = target.split('#')[0];
       assert.ok(
-        fs.existsSync(path.resolve(ROOT, path.dirname(filename), pathname)),
+        fs.existsSync(path.resolve(root, path.dirname(filename), pathname)),
         `${filename}: missing local link ${target}`
       );
     }
   }
+}
+
+test('public Markdown links resolve locally', () => {
+  checkLocalLinks(ROOT);
 });
 
 test('English and Japanese guides publish the same structured surface', () => {
@@ -134,6 +138,7 @@ test('documented examples execute against the exact tarball', () => {
     ))[0];
     const files = new Set(packed.files.map(({ path: filename }) => filename));
     for (const filename of DOCS) assert.ok(files.has(filename), `${filename} is absent from tarball`);
+    assert.ok(!Array.from(files).some(file => file.startsWith('supplement/')));
 
     const consumer = path.join(temporary, 'consumer');
     fs.mkdirSync(consumer);
@@ -146,6 +151,7 @@ test('documented examples execute against the exact tarball', () => {
       ['install', path.join(temporary, packed.filename), '--ignore-scripts', '--no-audit', '--no-fund'],
       { cwd: consumer, encoding: 'utf8', env: npmEnvironment }
     );
+    checkLocalLinks(path.join(consumer, 'node_modules', PACKAGE_NAME));
 
     assert.strictEqual(runNode(consumer, ['-e', `
       const Orb = require('${PACKAGE_NAME}');
