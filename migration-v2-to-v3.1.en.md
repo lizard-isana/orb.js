@@ -51,7 +51,7 @@ For a browser, use the complete UMD build. It still creates `window.Orb`:
 <script src="https://cdn.jsdelivr.net/gh/lizard-isana/orb.js@v2.4.1/build/orb.v2.js"></script>
 
 <!-- v3.1 -->
-<script src="https://unpkg.com/@lizard-isana/orb@3.1.1/dist/orb.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.1.2/dist/orb.js"></script>
 ```
 
 The published file is `dist/orb.js`. A CDN URL should therefore include the

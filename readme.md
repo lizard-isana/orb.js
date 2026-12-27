@@ -19,7 +19,7 @@ module, and browser UMD builds.
 npm install @lizard-isana/orb
 ```
 
-## Numerical corrections since 3.1.1
+## Numerical corrections in 3.1.2
 
 [PR #35](https://github.com/lizard-isana/orb.js/pull/35) corrects the sign of
 the second longitude nutation term (Meeus, chapter 22). Nutation can change
@@ -90,7 +90,7 @@ requested.
 `dist/orb.js` is the complete UMD build and exposes `window.Orb`:
 
 ```html
-<script src="https://unpkg.com/@lizard-isana/orb@3.1.1/dist/orb.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.1.2/dist/orb.js"></script>
 <script>
   const moon = new Orb.Luna().radec(new Date());
 </script>
@@ -101,14 +101,14 @@ small classic-script preflight first:
 
 ```html
 <div id="orb-status"></div>
-<script src="https://unpkg.com/@lizard-isana/orb@3.1.1/dist/orb-compat.min.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.1.2/dist/orb-compat.min.js"></script>
 <script>
   var report = OrbCompatibility.checkCompatibility();
   if (!report.supported) {
     document.getElementById('orb-status').textContent = report.message;
   } else {
     var script = document.createElement('script');
-    script.src = 'https://unpkg.com/@lizard-isana/orb@3.1.1/dist/orb.js';
+    script.src = 'https://unpkg.com/@lizard-isana/orb@3.1.2/dist/orb.js';
     document.head.appendChild(script);
   }
 </script>
