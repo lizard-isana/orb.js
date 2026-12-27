@@ -16,11 +16,10 @@ This repository is the general-purpose astronomical calculation library used by 
   a release that has passed package, installation, CDN, and browser checks.
 - `v3` is the integration line for the next backward-compatible v3 minor
   release. It may lead and differ from `master` during development.
-- `release/3.2` holds the 3.2.0 candidate. Forward-port applicable fixes to
-  `v3`. Keep `master` and the supported patch line unchanged until promotion.
-- `release/3.1` is the supported 3.1.x patch line. Fixes needed by both 3.1 and
-  the next v3 minor start there and are forward-ported to `v3`; new features
-  target `v3` only.
+- `release/3.2` is the supported 3.2.x patch line. Start shared fixes here
+  and forward-port them to `v3`. New features target `v3` only.
+- `release/3.1` is frozen at the end of 3.1.x maintenance. Further releases
+  from that line require a separate extended-support decision.
 - `v2` preserves the final v2 runtime from `v2.4.1`. Runtime code is frozen;
   documentation may point users to the pinned v2 release or the v3 migration
   guide. Any v2 code release requires a separate decision.
