@@ -27,7 +27,7 @@ For a browser, load `dist/orb.js`. The complete UMD build exposes
 `window.Orb`. Pin an exact package version when using a CDN.
 
 ```html
-<script src="https://unpkg.com/@lizard-isana/orb@3.1.2/dist/orb.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb.js"></script>
 ```
 
 To report an unsupported runtime before loading the main bundle, load the
@@ -35,14 +35,14 @@ classic preflight first and conditionally add orb.js:
 
 ```html
 <div id="orb-status"></div>
-<script src="https://unpkg.com/@lizard-isana/orb@3.1.2/dist/orb-compat.min.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb-compat.min.js"></script>
 <script>
   var report = OrbCompatibility.checkCompatibility();
   if (!report.supported) {
     document.getElementById('orb-status').textContent = report.message;
   } else {
     var script = document.createElement('script');
-    script.src = 'https://unpkg.com/@lizard-isana/orb@3.1.2/dist/orb.js';
+    script.src = 'https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb.js';
     document.head.appendChild(script);
   }
 </script>
