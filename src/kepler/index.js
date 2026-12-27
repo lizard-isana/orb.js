@@ -342,3 +342,6 @@ export function elementsToState(elements, mu) {
   );
   return { r: toInertial(perifocalPosition), v: toInertial(perifocalVelocity) };
 }
+
+// Preserve the original binding, including Function.name and error messages.
+export { propagateKepler as propagateTwoBody };

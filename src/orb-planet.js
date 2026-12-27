@@ -1,76 +1,61 @@
-//vsop.js
-//requre core.js, time.js, earth.js ,coordinates.js
+import { Const } from './orb-core.js';
+import { bindSeries, normalizeVSOP87ABody, resolveSeries, seriesTable } from './orb-vsop87a-registry.js';
+import { evaluateVSOP87A, heliocentricXYZ, MILLENNIUM_SECONDS, vsopTime } from './orb-vsop87a-evaluate.js';
+import { EclipticToEquatorial, EclipticToEquatorialOfDate, XYZtoRadec } from './orb-coordinates.js';
+import { applyAnnualAberration, solveLightTime } from './observer/corrections.js';
 
-import {Time} from './orb-time.js'
-import {resolveVSOP87ACoefficients} from './orb-vsop87a-registry.js'
-import {EclipticToEquatorial, EclipticToEquatorialOfDate, XYZtoRadec} from './orb-coordinates.js'
+function apparentEcliptic(planet, date) {
+  const { lightTime, aberration, earthVsop87a } = planet.vsop_options;
+  const t = vsopTime(date);
+  const earthTable = resolveSeries('Earth', { vsop87a: earthVsop87a }).table;
+  const velocity = aberration ? [0, 0, 0] : undefined;
+  const earth = evaluateVSOP87A(earthTable, t, velocity);
+
+  function positionAtDelay(seconds) {
+    // Advance only the target backwards in TT. The receiving Earth and the
+    // rotation to the equinox of date both stay at the observation epoch.
+    const target = evaluateVSOP87A(seriesTable(planet), t - seconds / MILLENNIUM_SECONDS);
+    return target.map((x, i) => (x - earth[i]) * Const.AU);
+  }
+
+  let r = positionAtDelay(0);
+  if (lightTime) r = solveLightTime(r, positionAtDelay);
+  if (aberration) r = applyAnnualAberration(r, velocity);
+  return {
+    x: r[0] / Const.AU, y: r[1] / Const.AU, z: r[2] / Const.AU, date,
+    center_keywords: 'earth',
+    coordinate_keywords: 'ecliptic rectangular j2000',
+    unit_keywords: 'au'
+  };
+}
+
+function planetRadec(planet, date, convert) {
+  const options = planet.vsop_options;
+  const ecliptic = options?.lightTime || options?.aberration
+    ? apparentEcliptic(planet, date)
+    : planet.exec_vsop(date);
+  return XYZtoRadec(convert({ date, ecliptic, earthVsop87a: options?.earthVsop87a }));
+}
 
 export class VSOP {
-  constructor(target, options = {}){
-    //target = ["Mercury","Venus","Earth","Mars","Jupiter","Saturn","Uranus","Neptune"],
-    this.target = target;
-    this.vsop_options = options;
-    this.vsop_target = resolveVSOP87ACoefficients(target, options);
-  }
-
-  exec_vsop = (date) => {
-    var target_data = this.vsop_target;
-    var time = new Time(date)
-    var jd = time.jd_tt();
-    var t = ((jd - 2451545.0) / 365250);
-    var v = [0, 0, 0];
-    for (var i = 0, ln = target_data.length; i < ln; i++) {
-      var tmp_data = target_data[i];
-      var n = tmp_data[0];
-      if(Array.isArray(tmp_data[2])){
-        var order_factor = Math.pow(t, Number(tmp_data[1]));
-        var grouped_terms = tmp_data[2];
-        for(var j = 0, terms_ln = grouped_terms.length; j < terms_ln; j = j + 3){
-          v[n] = v[n] + order_factor * Number(grouped_terms[j]) * Math.cos(Number(grouped_terms[j + 1]) + Number(grouped_terms[j + 2]) * t);
-        }
-      }else{
-        var sum = Math.pow(t, Number(tmp_data[1])) * Number(tmp_data[2]) * Math.cos(Number(tmp_data[3]) + Number(tmp_data[4]) * t);
-        v[n] = v[n] + sum;
+  constructor(target, options = {}) {
+    for (const key of ['lightTime', 'aberration']) {
+      if (options?.[key] !== undefined && typeof options[key] !== 'boolean') {
+        throw new TypeError(`VSOP: ${key} must be boolean`);
       }
     }
-    return {
-      x: v[0],
-      y: v[1],
-      z: v[2],
-      "date": date,
-      "coordinate_keywords": "ecliptic rectangular j2000",
-      "unit_keywords": "au"
+    if ((options?.lightTime || options?.aberration) && normalizeVSOP87ABody(target) === 'Earth') {
+      throw new RangeError('VSOP: a geocentric direction requires a target other than Earth');
     }
+    this.target = target;
+    this.vsop_options = options;
+    bindSeries(this, target, options);
   }
 
-  xyz = (date) => {
-    var pos = this.exec_vsop(date);
-    return pos;
-  }
-
-  radec = (date) =>  {
-    var target_pos = this.exec_vsop(date);
-    var rectangular = EclipticToEquatorial({
-      ecliptic: target_pos,
-      date: date,
-      "coordinate_keywords": "ecliptic rectangular",
-      "unit_keywords": "au"
-    });
-    var spherical = XYZtoRadec(rectangular);
-    return spherical;
-  }
-
-  radecOfDate = (date) => {
-    const target_pos = this.exec_vsop(date);
-    const rectangular = EclipticToEquatorialOfDate({
-      ecliptic: target_pos,
-      date: date,
-      "coordinate_keywords": "ecliptic rectangular",
-      "unit_keywords": "au"
-    });
-    return XYZtoRadec(rectangular);
-  }
-
+  exec_vsop = (date) => heliocentricXYZ(seriesTable(this), date);
+  xyz = (date) => this.exec_vsop(date);
+  radec = (date) => planetRadec(this, date, EclipticToEquatorial);
+  radecOfDate = (date) => planetRadec(this, date, EclipticToEquatorialOfDate);
 }
 
 //Orb.Earth is defined in earth.js

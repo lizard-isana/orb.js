@@ -22,6 +22,9 @@ const SUBPATHS = [
   '/geodesy',
   '/vocab',
   '/kepler',
+  '/interpolation',
+  '/mean-elements',
+  '/mean-elements/fit',
   '/models/earth-epv00',
   '/observer',
   '/events',
@@ -156,6 +159,20 @@ test('documented examples execute against the exact tarball', () => {
       console.log('legacy-ok');
     `]), 'legacy-ok');
 
+    for (const language of ['en', 'ja']) {
+      const guide = fs.readFileSync(path.join(ROOT, 'usage.' + language + '.md'), 'utf8');
+      const planet = guide.match(/```js\n([^`]*new Orb\.Mars\(\{ lightTime: true, aberration: true \}\)[^`]*)\n```/);
+      assert.ok(planet, 'Missing apparent planet example');
+      const values = runNode(consumer, ['--input-type=module', '-e', planet[1]]).split(/\s+/).map(Number);
+      assert.equal(values.length, 5);
+      assert.ok(values.every(Number.isFinite));
+      assert.ok(Math.abs(values[4] - (-31.868170692)) < 1 / 3600);
+      const example = guide.split('## 3.2 ')[1].match(/```js\n([\s\S]+?)\n```/);
+      assert.ok(example, 'Missing 3.2 example');
+      const output = runNode(consumer, ['--input-type=module', '-e', example[1]]);
+      assert.match(output, /361$/);
+    }
+
     assert.strictEqual(runNode(consumer, ['--input-type=module', '-e', `
       import { AstroInstant } from '${PACKAGE_NAME}/time';
       import { checkCompatibility } from '${PACKAGE_NAME}/compatibility';
@@ -202,11 +219,12 @@ test('documented examples execute against the exact tarball', () => {
       import { AstroInstant } from '${PACKAGE_NAME}/time';
       import { makeState, transform } from '${PACKAGE_NAME}/frames';
       import { geodeticToEcef } from '${PACKAGE_NAME}/geodesy';
-      import { GM, propagateKepler } from '${PACKAGE_NAME}/kepler';
+      import { GM, propagateKepler, propagateTwoBody } from '${PACKAGE_NAME}/kepler';
       import { isFrame } from '${PACKAGE_NAME}/vocab';
       const instant = AstroInstant.fromISO('2026-07-18T12:00:00Z');
       const state = makeState({t: instant, frame: 'equatorial-j2000', center: 'earth', r: [7000,0,0], v: [0,7.5,1]});
       const ofDate = transform(state, {frame: 'equatorial-of-date'});
+      if (propagateTwoBody !== propagateKepler) throw new Error("alias mismatch");
       const next = propagateKepler([7000,0,0], [0,7.5,1], 600, GM.earth);
       if (ofDate.frame !== 'equatorial-of-date' || next.r.length !== 3 || !isFrame('teme')) throw new Error('core example failed');
       if (geodeticToEcef({latitude: 0, longitude: 0})[0] !== 6378.137) throw new Error('geodesy example failed');

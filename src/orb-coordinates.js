@@ -68,7 +68,7 @@ const geocentricEcliptic = (parameter) => {
       unit_keywords: ecliptic.unit_keywords || ""
     }, ecliptic);
   }
-  const earth = new Earth();
+  const earth = new Earth({ vsop87a: parameter.earthVsop87a });
   const ep = earth.xyz(date);
   const earthScale = heliocentricDistanceUnit(ecliptic) === 'km' ? Const.AU : 1;
   return {

@@ -6,6 +6,7 @@ const { test } = require('../helpers/harness.js');
 const { ISS_TLE } = require('../helpers/sgp4-fixtures.js');
 const { loadReferenceFixture } = require('../helpers/reference-fixture.js');
 const LUNAR_TT = loadReferenceFixture('lunar-tt-regression.json');
+const COMPACT = loadReferenceFixture('vsop32-regression.json');
 const CORRECTED = loadReferenceFixture('pr35-regression.json');
 
 const observer = { latitude: 35.0, longitude: 139.0, altitude: 0 };
@@ -231,8 +232,9 @@ for (const [name, rows] of Object.entries(HORIZONS.bodies)) {
     };
     const observation = new Orb.Observation({ observer: site, target: horizonsBodies[name]() });
     const tolerance = HORIZONS.tolerance.bodies[name];
-    const baselineRows = name === 'moon' ? LUNAR_TT.observer : CORRECTED.observer[name];
-    const regression = name === 'moon' ? LUNAR_TT.tolerance : CORRECTED.tolerance;
+    const fixture = {moon: LUNAR_TT, mars: COMPACT, sun: CORRECTED}[name];
+    const baselineRows = name === 'moon' ? fixture.observer : fixture.observer[name];
+    const regression = fixture.tolerance;
 
     for (const row of rows) {
       const actual = observation.azel(new Date(row.utc));

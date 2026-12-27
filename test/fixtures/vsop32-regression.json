@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "source": "orb.js",
+  "sourceVersion": "v3.2 compact VSOP87A selection",
+  "procedure": "Observation.azel with default Mars, Tokyo site and UTC keys of horizons-topocentric-tokyo-2026-07-18.json. Preserve pr35-regression.json for the previous selection.",
+  "instant": "UTC keys below",
+  "timeScale": "UTC input, TT series",
+  "frame": "local horizontal",
+  "center": "Tokyo observer",
+  "units": {
+    "azimuth": "degree",
+    "elevation": "degree",
+    "distance": "km"
+  },
+  "accuracy": "Regression only. Independent Horizons residuals are tested separately.",
+  "tolerance": {
+    "angleDeg": 1e-9,
+    "rangeKm": 0.000001
+  },
+  "observer": {
+    "mars": {
+      "2026-07-18T00:00:00Z": {
+        "azimuth": 193.60109622640627,
+        "elevation": 76.33797239405683,
+        "distance": 306835123.35000277
+      },
+      "2026-07-18T06:00:00Z": {
+        "azimuth": 290.32644876816914,
+        "elevation": 10.123087887396956,
+        "distance": 306706739.45085263
+      },
+      "2026-07-18T12:00:00Z": {
+        "azimuth": 3.8816746365017707,
+        "elevation": -31.867517317084477,
+        "distance": 306577428.3436282
+      },
+      "2026-07-18T18:00:00Z": {
+        "azimuth": 73.37207245282866,
+        "elevation": 15.64289602556724,
+        "distance": 306438192.28403956
+      },
+      "2026-07-19T00:00:00Z": {
+        "azimuth": 194.62485475665838,
+        "elevation": 76.38276637369866,
+        "distance": 306299226.7961393
+      }
+    }
+  }
+}

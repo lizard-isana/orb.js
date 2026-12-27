@@ -9,6 +9,8 @@ This directory stores development notes and decisions for `orb.js`.
 - `plans/`
   Ordered implementation plans with scope, verification gates, and release
   criteria.
+- `reviews/`
+  Measurements, integration findings, limitations and release evidence.
 
 Current release-related decisions:
 
@@ -21,6 +23,8 @@ Current release-related decisions:
 
 Current implementation plans:
 
+- [3.2 development and coordinated manual release](plans/2026-09-27-v3.2-documentation-driven-release.md)
+  (revised 2026-12-27, integration branch `v3`)
 - `plans/2026-09-25-orb-docs-project-architecture.md` (accepted architecture
   for the separate documentation site project)
 - `plans/2026-09-25-traceable-experiment-architecture.md` (release-unassigned
@@ -30,6 +34,12 @@ Current implementation plans:
 
 Current freeze and release tracking:
 
+- [3.2 numerical contracts](decisions/2026-12-27-v3.2-numerical-contracts.md)
+- [3.2 implementation, trial results and consumer handoff](reviews/2026-12-27-v3.2-implementation.md)
+- [3.2 preview performance and mixed VSOP87A workloads](reviews/2026-12-27-v3.2-performance.md)
+- [OrbGraph integration and satellite orbit experiments](reviews/2026-12-27-v3.2-orbgraph.md)
+- [Numerical audit and VSOP87A experiments](reviews/2026-12-27-v3.1.2-numerical-audit.md)
+- [3.1.3 corrections carried into v3](reviews/2026-12-27-v3.1.3-corrections.md)
 - `known-issues.md` (accepted limitations and open release-validation gaps)
 - `reviews/2026-09-24-code-freeze-audit.md` (audit of implementation `112959b`)
 

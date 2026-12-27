@@ -1,15 +1,15 @@
-import * as COEF from './orb-vsop87a.js'
+import * as COEF from './orb-vsop87a-compact.js';
 
 const SHORT_COEFFICIENTS = {
-  Mercury: COEF.MERCURY_COEF,
-  Venus: COEF.VENUS_COEF,
-  Earth: COEF.EARTH_COEF,
-  Mars: COEF.MARS_COEF,
-  Jupiter: COEF.JUPITER_COEF,
-  Saturn: COEF.SATURN_COEF,
-  Uranus: COEF.URANUS_COEF,
-  Neptune: COEF.NEPTUNE_COEF
-}
+  Mercury: { table: COEF.MERCURY_COEF, compact: true },
+  Venus: { table: COEF.VENUS_COEF, compact: true },
+  Earth: { table: COEF.EARTH_COEF, compact: true },
+  Mars: { table: COEF.MARS_COEF, compact: true },
+  Jupiter: { table: COEF.JUPITER_COEF, compact: true },
+  Saturn: { table: COEF.SATURN_COEF, compact: true },
+  Uranus: { table: COEF.URANUS_COEF, compact: true },
+  Neptune: { table: COEF.NEPTUNE_COEF, compact: true }
+};
 
 const BODY_ALIASES = {
   mer: 'Mercury',
@@ -46,7 +46,7 @@ export const registerVSOP87A = (body, data) => {
   if(!Array.isArray(data)){
     throw new Error(`VSOP87A data for ${normalized} must be an array.`);
   }
-  full_coefficients.set(normalized, data);
+  full_coefficients.set(normalized, { table: data });
   return data;
 }
 
@@ -66,7 +66,7 @@ export const hasVSOP87A = (body, precision = 'full') => {
   return false;
 }
 
-export const resolveVSOP87ACoefficients = (body, options = {}) => {
+export function resolveSeries(body, options = {}) {
   const normalized = normalizeVSOP87ABody(body);
   const precision = options && options.vsop87a ? options.vsop87a : 'short';
 
@@ -82,4 +82,39 @@ export const resolveVSOP87ACoefficients = (body, options = {}) => {
   }
 
   return SHORT_COEFFICIENTS[normalized];
+}
+
+// Once exposed, legacy rows become authoritative for every instance of
+// this body. A detached copy would silently ignore subsequent user edits.
+function publicTable(series) {
+  if (series.compact) {
+    const rows = [];
+    for (const [axis, order, terms] of series.table) {
+      for (let i = 0; i < terms.length; i += 3) {
+        rows.push([axis, order, terms[i], terms[i + 1], terms[i + 2]]);
+      }
+    }
+    series.table = rows;
+    series.compact = false;
+  }
+  return series.table;
+}
+
+export const resolveVSOP87ACoefficients = (body, options = {}) => publicTable(resolveSeries(body, options));
+
+const seriesKey = Symbol('VSOP87A series');
+const targetProperty = {
+  enumerable: true,
+  configurable: true,
+  get() { return publicTable(this[seriesKey]); },
+  set(table) { this[seriesKey] = { table }; }
+};
+
+export function bindSeries(instance, body, options) {
+  Object.defineProperty(instance, seriesKey, { value: resolveSeries(body, options), writable: true });
+  Object.defineProperty(instance, 'vsop_target', targetProperty);
+}
+
+export function seriesTable(instance) {
+  return instance[seriesKey].table;
 }

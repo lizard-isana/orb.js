@@ -1,8 +1,5 @@
 #!/usr/bin/env node
-// Compile and verify v3 optional-full VSOP87A modules from the original
-// CDS VI/81 distribution files. The legacy short tables are measured against
-// the full series, but are deliberately not rewritten by this M0 tool.
-
+// Generate the compact and optional full VSOP87A modules from CDS VI/81.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,7 +10,7 @@ const TOOL_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(TOOL_DIR);
 const INPUT_DIR = path.join(TOOL_DIR, 'data', 'vsop87');
 const OUTPUT_DIR = path.join(ROOT, 'src', 'vsop87a');
-const LEGACY_SHORT_PATH = path.join(ROOT, 'src', 'orb-vsop87a.js');
+const COMPACT_PATH = path.join(ROOT, 'src', 'orb-vsop87a-compact.js');
 const AU_KM = 149597870.7;
 const T_MIN = -0.5;
 const T_MAX = 0.5;
@@ -90,49 +87,37 @@ function renderModule(name, groups) {
   return `export const ${symbol}=${JSON.stringify(groups)};export default ${symbol};\n`;
 }
 
-function parseLegacyShortTables() {
-  const source = fs.readFileSync(LEGACY_SHORT_PATH, 'utf8');
-  const tables = new Map();
-  const pattern = /export const ([A-Z]+)_COEF = (\[[\s\S]*?\])(?=\n\n\/\/|$)/g;
-  let match;
-  while ((match = pattern.exec(source)) !== null) {
-    tables.set(match[1].toLowerCase(), JSON.parse(match[2]));
+// Keep the v3.1 per-body budgets. Rank the largest possible absolute
+// contribution over |T| <= 0.5 Julian millennia. Stable ties follow the
+// full module. Restore group order for evaluation and compression.
+const budgets = {
+  earth: 1871, mercury: 1500, venus: 1359, mars: 1500,
+  jupiter: 1925, saturn: 2250, uranus: 1878, neptune: 1683
+};
+
+function selectCompact(name, groups) {
+  const terms = [];
+  for (const [axis, order, values] of groups) {
+    for (let i = 0; i < values.length; i += 3) {
+      terms.push([axis, order, values[i], values[i + 1], values[i + 2]]);
+    }
   }
-  if (tables.size !== BODIES.length) {
-    throw new Error(`expected ${BODIES.length} legacy short tables, found ${tables.size}`);
-  }
-  return tables;
+  const score = term => Math.abs(term[2]) * T_MAX ** term[1];
+  const selected = new Set(terms.slice().sort((a, b) => score(b) - score(a)).slice(0, budgets[name]));
+  if (selected.size !== budgets[name]) throw new Error(name + ' compact budget mismatch');
+  return terms.filter(row => selected.has(row));
 }
 
-function fullTermGroups(groups) {
-  const terms = new Map();
-  for (const [axis, power, values] of groups) {
-    const key = `${axis}:${power}`;
-    const block = [];
-    for (let index = 0; index < values.length; index += 3) {
-      block.push([values[index], values[index + 1], values[index + 2]]);
-    }
-    terms.set(key, block);
+function renderCompact(name, rows) {
+  // Group only adjacent terms. Reordering additions changes floating-point results.
+  const groups = [];
+  for (const [axis, order, a, b, c] of rows) {
+    const last = groups[groups.length - 1];
+    if (last && last[0] === axis && last[1] === order) last[2].push(a, b, c);
+    else groups.push([axis, order, [a, b, c]]);
   }
-  return terms;
-}
-
-function verifyLegacySubset(name, short, full) {
-  const terms = fullTermGroups(full);
-  for (const row of short) {
-    if (!Array.isArray(row) || row.length !== 5 || !row.every(Number.isFinite)) {
-      throw new Error(`${name}: malformed legacy short coefficient`);
-    }
-    const [axis, power, amplitude, phase, frequency] = row;
-    const closeAmplitude = (a, b) => Math.abs(a - b) <= Math.max(5e-16, Math.abs(b) * 5e-11);
-    const closeArgument = (a, b) => Math.abs(a - b) <= Math.max(5e-11, Math.abs(b) * 5e-13);
-    const found = (terms.get(`${axis}:${power}`) || []).some(([a, b, c]) =>
-      closeAmplitude(amplitude, a) && closeArgument(phase, b) && closeArgument(frequency, c)
-    );
-    if (!found) {
-      throw new Error(`${name}: legacy short coefficient is absent from the official full series`);
-    }
-  }
+  return `export const ${name.toUpperCase()}_COEF = [\n`
+    + groups.map(group => '  ' + JSON.stringify(group)).join(',\n') + '\n];';
 }
 
 function evaluateGrouped(groups, t) {
@@ -147,7 +132,7 @@ function evaluateGrouped(groups, t) {
   return position;
 }
 
-function evaluateLegacy(rows, t) {
+function evaluateCompact(rows, t) {
   const position = [0, 0, 0];
   for (const [axis, power, amplitude, phase, frequency] of rows) {
     position[axis] += Math.pow(t, power) * amplitude * Math.cos(phase + frequency * t);
@@ -160,7 +145,7 @@ function worstSampledDisplacement(short, full) {
   let worstT = 0;
   for (let index = 0; index < SAMPLE_COUNT; index += 1) {
     const t = T_MIN + (T_MAX - T_MIN) * index / (SAMPLE_COUNT - 1);
-    const a = evaluateLegacy(short, t);
+    const a = evaluateCompact(short, t);
     const b = evaluateGrouped(full, t);
     const distance = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
     if (distance > worstAu) {
@@ -200,7 +185,7 @@ async function verifyCommittedModule(name, expectedGroups, expectedSource, mode)
 
 async function main() {
   const mode = parseArguments(process.argv.slice(2));
-  const legacyTables = parseLegacyShortTables();
+  const compact = [];
   const report = [];
 
   for (const [name, code, expectedTerms, expectedHash] of BODIES) {
@@ -216,18 +201,23 @@ async function main() {
       throw new Error(`${name}: expected ${expectedTerms} terms, parsed ${termCount}`);
     }
 
-    const short = legacyTables.get(name);
-    verifyLegacySubset(name, short, groups);
+    const short = selectCompact(name, groups);
+    compact.push(renderCompact(name, short));
     await verifyCommittedModule(name, groups, renderModule(name, groups), mode);
     const { worstAu, worstT } = worstSampledDisplacement(short, groups);
     report.push(
       `${name.padEnd(8)} full ${String(termCount).padStart(4)} terms; `
-      + `legacy ${String(short.length).padStart(4)}; `
+      + `compact ${String(short.length).padStart(4)}; `
       + `worst sampled delta ${worstAu.toExponential(3)} au `
       + `(${(worstAu * AU_KM).toFixed(1)} km) at t=${worstT.toFixed(2)}`
     );
   }
 
+  const source = compact.join('\n\n') + '\n';
+  if (mode === 'write') fs.writeFileSync(COMPACT_PATH, source);
+  if (fs.readFileSync(COMPACT_PATH, 'utf8') !== source) {
+    throw new Error('Compact VSOP87A selection differs. Run npm run vsop:write');
+  }
   console.log(`VSOP87A ${mode}: checksums, term counts, and generated modules verified`);
   console.log('sample interval: 1500–2500, 101 evenly spaced epochs');
   console.log(report.join('\n'));

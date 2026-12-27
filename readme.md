@@ -19,6 +19,20 @@ module, and browser UMD builds.
 npm install @lizard-isana/orb
 ```
 
+## 3.2 development preview
+
+The v3 development branch adds sampled state and osculating-element
+interpolation, fitting and propagation of display orbits for planetary
+moons, and the preferred `propagateTwoBody` alias. The compact VSOP87A
+tables have new term selections. Earth precision for planetary RA/Dec
+can now be selected independently. For the seven other planets, use
+`new Orb.Mars({ lightTime: true, aberration: true })` or the corresponding
+planet constructor to correct RA/Dec and observed directions. Both flags
+default to `false` and leave heliocentric `xyz()` unchanged.
+These changes await release.
+See the final section of [Usage](usage.en.md) or [使い方](usage.ja.md)
+for runnable examples, units, limitations and migration from 3.1.3.
+
 ## Numerical changes since 3.1.2
 
 - Kepler propagation and lunar positions use TT consistently. Convert UTC

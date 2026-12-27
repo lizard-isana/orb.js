@@ -121,6 +121,37 @@ mars.xyz(date);   // 太陽中心・黄道 J2000、au
 `Luna.parallax(date)` は地平視差を度で、`Luna.phase(date)` は指定時刻以前で
 直近となる計算上の新月からの経過日数を返します。
 
+### 惑星の見かけの方向の補正（3.2 プレビュー）
+
+水星・金星・火星・木星・土星・天王星・海王星には、以下の2つのオプションを
+個別に指定できます。どちらも真偽値で、既定は `false` です。
+
+- `lightTime` は地球を受光時の位置に固定し、光が出た時刻の惑星位置を求めます。
+  地心から見た方向と距離の両方が変わります。
+- `aberration` は受光時の地球の公転速度で年周光行差を一次近似します。
+  地心距離は維持します。
+
+```js
+import * as Orb from '@lizard-isana/orb';
+
+const date = new Date('2026-07-18T12:00:00Z');
+const mars = new Orb.Mars({ lightTime: true, aberration: true });
+const { ra, dec, distance } = mars.radec(date);
+const observer = { latitude: 35.658, longitude: 139.741, altitude: 0.025 };
+const { azimuth, elevation } = new Orb.Observation({ observer, target: mars }).azel(date);
+console.log(ra, dec, distance, azimuth, elevation);
+```
+
+`radec(date)` と `radecOfDate(date)` は観測日の分点を基準に、地心の赤経を時、
+赤緯を度、距離をauで返します。惑星を `Observation` の対象にすると、同じ補正が
+`azel(date)` にも反映されます。赤経・赤緯の数値を直接渡した場合は再補正しません。
+`xyz(date)` は両方を有効にしても、観測時刻の太陽中心・黄道J2000の幾何学的位置を返します。
+
+惑星の `vsop87a`、地球の `earthVsop87a` と併用できます。地球の速度は選択した
+地球の係数を時間微分して求めます。光行時間の反復計算が収束しない場合は例外に
+なります。日周光行差・重力による光の偏向・大気差はこの2つの補正に含まれません。
+構造化APIの惑星アダプターは `xyz()` を使うので、補正は `observe()` に指定します。
+
 ### 互換 Kepler 軌道
 
 ```js
@@ -469,8 +500,26 @@ const mars = new Orb.Mars({ vsop87a: 'full' });
 
 Mercury、Venus、Earth、Mars、Jupiter、Saturn、Uranus、Neptune のモジュールが
 あります。係数の一次データはリポジトリ内に保持し、生成の再現性を検証しています。
-完全版データは級数の打ち切りを改善しますが、互換メソッドで省略されている光行時間・
-光行差などの補正を追加するものではありません。
+完全版は級数の打ち切りによる誤差を減らします。光行時間と年周光行差の補正は別に指定します。
+
+完全版の登録確認には `hasVSOP87A(name, 'full')` を使います。3.2 では内部で係数を
+グループ化しています。`resolveVSOP87ACoefficients(name)` で短縮版を取得すると、その天体の
+係数を従来の5列の配列に展開します。配列の編集を反映するため、作成済みのインスタンスも
+以後は展開した表を使い、計算速度が下がる場合があります。完全版は登録した配列をそのまま返します。
+
+### 完全版でどこまで精度が上がるか
+
+[VSOP87](https://github.com/ctdk/vsop87/blob/master/vsop87.txt#L254-L280)
+は JPL の惑星暦 DE200 に合わせて軌道定数を決めています。全項を使ってもこの定数は同じです。
+地球と対象惑星を完全版にし、両補正を有効にして、2000年1月から2030年1月まで
+30か月ごとの13時点で地心距離を比較しました。Horizons の DE441 との絶対差は
+天王星で最大約6,900 km、海王星で最大約10,100 km でした。これは標本内の最大値で、
+誤差の上限を保証する値ではありません。それぞれ差が最大になった日の同時刻の幾何距離を
+調べると、差の大部分は DE200 と DE441 の間にすでにありました。
+
+惑星軌道を俯瞰する場合は表示縮尺に応じて係数表を選べます。フライバイを拡大表示する場合は、
+ミッション提供の軌道データや [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) で
+探査機と対象天体の時刻・中心・座標系・時刻系・補正条件をそろえます。
 
 ## モデル・精度・省略する効果
 
@@ -521,3 +570,95 @@ v3.1 はパッケージルート API を維持し、`/time`、`/frames`、`/geod
 ## ライセンス
 
 MIT — [MIT-LICENSE](MIT-LICENSE) を参照してください。
+
+## 3.2 プレビュー — 暦の補間と平均軌道要素
+
+開発版で追加したESモジュールです。以下は基準面の極を指定した合成データの例です。
+Horizonsを使う場合は惑星中心の幾何学的なデータを選び、同じ出典のGMを使います。
+角度は平均運動の分子も含めて度からラジアンに変換します。
+
+```js
+import { createStateInterpolator, createElementInterpolator } from '@lizard-isana/orb/interpolation';
+import { fitMeanElements } from '@lizard-isana/orb/mean-elements/fit';
+import { propagateMeanElements, positionOnEllipse } from '@lizard-isana/orb/mean-elements';
+
+const epoch = 2461284.5;
+const meta = { center: 'mars', frame: 'ecliptic-j2000', timeScale: 'tdb', units: 'KM-S' };
+const stateAt = createStateInterpolator([
+  { jd: epoch, r: [9400, 0, 0], v: [0, 2.13, 0] },
+  { jd: epoch + 60 / 86400, r: [9399.13, 127.8, 0], v: [-0.029, 2.13, 0] }
+], { ...meta, maxGapSeconds: 90 });
+const middle = stateAt(epoch + 30 / 86400);
+
+const mu = 42828.375566;
+const a = 9400;
+const n = Math.sqrt(mu / a ** 3);
+const samples = Array.from({ length: 64 }, (_, day) => ({
+  jd: epoch + day, semiMajorAxis: a, eccentricity: 0, inclination: 0.2,
+  raan: 0.7 - day * 0.01, argumentOfPeriapsis: 0, trueAnomaly: n * day * 86400,
+  meanMotion: n
+}));
+const elementsAt = createElementInterpolator(samples, { ...meta, mu });
+const marker = elementsAt(epoch + 0.25);
+
+const fit = fitMeanElements(samples, { ...meta, mu, pole: [0, 0, 1] });
+const saved = JSON.stringify(fit);
+const model = JSON.parse(saved);
+const { r, ellipse } = propagateMeanElements(model, epoch + 15.5);
+const line = Array.from({ length: 361 }, (_, i) =>
+  positionOnEllipse(ellipse, i * Math.PI / 180)
+);
+console.log(middle.r, marker.r, model.fit, r, line.length);
+```
+
+位置・速度が短い間隔で並んでいるときは三次エルミート補間を使います。
+速度は補間した位置の時間微分です。接触軌道要素の場合は前後の状態を指定時刻まで
+二体伝播して余弦の重みで合成し、速度には重みの時間微分も含めます。
+返り値は `{ jd, center, frame, timeScale, units, r, v }` です。
+
+時刻は昇順のユリウス日で、`tt` か `tdb` に統一します。中心は共通とし、
+座標系は `ecliptic-j2000` または `equatorial-j2000`、角度はradを使います。
+`KM-S` の入力はkm、秒、km³/s²、rad/s、`AU-D` はau、日、au³/日²、rad/日です。
+出力はKM-Sです。`jd` と任意の `periapsisJD` はどちらも日のままです。
+`mu` には中心天体の重力パラメータを渡します。
+
+標本時刻では状態のコピーを返し、範囲外では例外を投げます。軌道変更の直後の行に
+`breakBefore: true` を指定するか、`maxGapSeconds` で間隔の上限を決めると、
+その区間内の照会を拒否します。無指定なら隣接する全行を結びます。速度が急変する
+区間では1時間の間隔でも大きな誤差が出ます。原点を変える場合は時刻、時刻系、軸、
+単位をそろえます。例えば日心の火星と火星中心のフォボスの `r` 同士、`v` 同士を
+成分ごとに足すと日心のフォボスになります。
+
+描画用の平均要素には、指定した推定期間内で少なくとも1公転を覆う、連続した
+楕円軌道の接触要素を8件以上渡します。各行の `meanMotion` または共通の
+`meanMotionPrior` を入力単位で指定し、標本間の公転回数を決めます。疎な標本では
+事前値によって周回数を誤るため、別の時刻でも確認します。`pole` は入力座標系での
+極方向です。省略時は実効的な極を推定します。逆行軌道を区別するには極の向きを
+指定してください。極と `fixed: true` を指定すると楕円の向きを固定します。
+
+形式バージョン1のモデルは先頭のJD、単位極ベクトル、基準軸、一定の形状と傾斜、
+初期角と各角速度（rad/s）を保持します。局所x軸は `referenceAxis` で選ぶ
+座標軸（0、1、2）と極の外積を正規化した方向、y軸は極とx軸の外積です。
+`fit.rmsKm`、`fit.maxKm` と `fit.warnings` を確認してください。短い期間では
+極の推定が不安定です。円軌道や赤道面内の軌道では個別の角度が一意に決まりません。
+反復上限 `maxIterations` は既定120回、指定範囲は1〜400回です。不正な値、
+周回数の曖昧さを検出した場合、非収束時は例外になります。収束しても将来の精度は
+保証されません。
+
+衛星の位置 `r` はkmです。一つの `ellipse` に対して離心近点角をradで一周させると
+軌道線を描けます。表示時刻を変えたら向きも更新します。推定期間外は明示的に
+`{ extrapolate: true }` を指定し、`extrapolated` を確認します。
+SGP4の平均要素とは別の描画用モデルです。
+
+### 3.1.3 からの移行
+
+- `@lizard-isana/orb/kepler` の推奨名は `propagateTwoBody` です。
+  `propagateKepler` は同じ関数を参照し、診断用の名前も維持します。
+- `Orb.Kepler.xyz` には元のUTCのDateをそのまま渡します。TTの元期には
+  `new Orb.Time(date).jd_tt()` を使います。TDBの表ではTDB同士の差を取ります。
+  TTでTDBを近似すると周期的な差を無視します。汎用のTT・TDB変換は提供していません。
+- 短縮版VSOP87Aは1500〜2500年を対象に項数を保って再選定したため数値が変わります。
+  地球の完全版を登録後、`new Orb.Mars({ earthVsop87a: 'full' })` で赤経・赤緯の
+  地球だけを完全版にできます。火星も完全版にする場合は登録して `vsop87a: 'full'`
+  も指定します。J2000では `Orb.EclipticToEquatorialJ2000({date, ecliptic: mars.xyz(date), earthVsop87a: 'full'})`
+  を使います。未登録時は例外となり、既定はどちらも短縮版です。

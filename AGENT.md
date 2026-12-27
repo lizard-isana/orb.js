@@ -56,7 +56,9 @@ polyfills, or claim to verify JavaScript syntax support.
 
 ## VSOP87A Precision API
 
-The default planet position path uses the shortened VSOP87A table in `src/orb-vsop87a.js`.
+The default planet path uses generated groups in `src/orb-vsop87a-compact.js`.
+Keep `src/orb-vsop87a.js` and the public resolver compatible with mutable
+five-column rows. Internally use the series handle to avoid expanding them.
 
 Full VSOP87A data is optional and loaded per body:
 
@@ -82,6 +84,11 @@ Important behavior:
 - `new Orb.Saturn({ vsop87a: "full" })` uses a previously registered full table.
 - Requesting `{ vsop87a: "full" }` without registration throws a clear error.
 - `src/vsop87a/*.js` modules are not imported by `src/orb.es6.js`, so the default bundle should not include full VSOP87A coefficients.
+
+For the seven non-Earth planets, `lightTime` and `aberration` default to
+false. They affect `radec()`, `radecOfDate()` and the planet supplied to
+`Observation.azel()`. Preserve geometric `xyz()` for structured adapters.
+Keep shared corrections independent of optional Earth model data.
 
 ## Full VSOP87A Data Format
 
@@ -149,6 +156,7 @@ structured subpath.
 
 ## Related Notes
 
+- [3.2 development and manual release plan](.ai/plans/2026-09-27-v3.2-documentation-driven-release.md)
 - `.ai/plans/2026-09-25-orb-docs-project-architecture.md`
 - `.ai/plans/2026-09-25-traceable-experiment-architecture.md`
 - `.ai/decisions/2026-04-27-full-vsop87a-api.md`

@@ -1,9 +1,8 @@
-import { makeState, norm, scale, transform } from '../frames/index.js';
+import { makeState, norm, transform } from '../frames/index.js';
 import { earthEpv00 } from '../models/earth-epv00/index.js';
+import { solveLightTime, applyAnnualAberration } from './corrections.js';
 
-export const C_KM_PER_SECOND = 299792.458;
-const LIGHT_TIME_TOLERANCE_SECONDS = 1e-9;
-const MAX_LIGHT_TIME_ITERATIONS = 8;
+export { C_KM_PER_SECOND } from './corrections.js';
 
 function requireInstant(instant) {
   if (!instant || typeof instant.jd !== 'function' || typeof instant.addSeconds !== 'function') {
@@ -79,37 +78,6 @@ function retardedRelativePosition(target, earth, earthReception, emissionInstant
   return relativePosition(target, earthReception);
 }
 
-function antedatedPosition(body, instant, earth, earthReception, initial, initialPosition) {
-  let position = initialPosition;
-  let target = initial;
-  let previousDelay = -1;
-  for (let iteration = 0; iteration < MAX_LIGHT_TIME_ITERATIONS; iteration++) {
-    const delay = norm(position) / C_KM_PER_SECOND;
-    if (Math.abs(delay - previousDelay) <= LIGHT_TIME_TOLERANCE_SECONDS) {
-      return { position, target };
-    }
-    previousDelay = delay;
-    const emissionInstant = instant.addSeconds(-delay);
-    target = inJ2000(stateAt(body, emissionInstant));
-    if (target.center !== initial.center) {
-      throw new RangeError('observer: body center changed during light-time iteration');
-    }
-    position = retardedRelativePosition(target, earth, earthReception, emissionInstant);
-  }
-  throw new RangeError('observer: light-time iteration did not converge');
-}
-
-function applyAnnualAberration(position, earthVelocity) {
-  const distance = norm(position);
-  if (distance === 0) throw new RangeError('observer: target is at the observer center');
-  const tilted = Float64Array.of(
-    position[0] + distance * earthVelocity[0] / C_KM_PER_SECOND,
-    position[1] + distance * earthVelocity[1] / C_KM_PER_SECOND,
-    position[2] + distance * earthVelocity[2] / C_KM_PER_SECOND
-  );
-  return scale(tilted, distance / norm(tilted));
-}
-
 function parseOptions(options) {
   if (options === undefined) return {
     lightTime: false,
@@ -147,20 +115,20 @@ export function geocentricState(body, instant, rawOptions) {
     throw new TypeError('observer: aberration must be boolean');
   }
 
-  let target = inJ2000(stateAt(body, instant));
+  const target = inJ2000(stateAt(body, instant));
   const earthState = target.center === 'sun' || lightTime || aberration
     ? earthStateAt(earth, instant, aberration)
     : null;
   let position = relativePosition(target, earthState);
   if (lightTime) {
-    ({ position, target } = antedatedPosition(
-      body,
-      instant,
-      earth,
-      earthState,
-      target,
-      position
-    ));
+    position = solveLightTime(position, delay => {
+      const emissionInstant = instant.addSeconds(-delay);
+      const emitted = inJ2000(stateAt(body, emissionInstant));
+      if (emitted.center !== target.center) {
+        throw new RangeError('observer: body center changed during light-time iteration');
+      }
+      return retardedRelativePosition(emitted, earth, earthState, emissionInstant);
+    });
   }
   if (norm(position) === 0) throw new RangeError('observer: target is at the Earth center');
   if (aberration) position = applyAnnualAberration(position, earthState.v);

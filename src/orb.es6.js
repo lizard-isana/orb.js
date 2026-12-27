@@ -1,6 +1,9 @@
 export * from './orb-core.js';
 export * from './orb-time.js';
-export * from './orb-vsop87a-registry.js';
+export {
+  normalizeVSOP87ABody, registerVSOP87A, unregisterVSOP87A,
+  hasVSOP87A, resolveVSOP87ACoefficients
+} from './orb-vsop87a-registry.js';
 export * from './orb-earth.js';
 export * from './orb-coordinates.js';
 export * from './orb-planet.js';

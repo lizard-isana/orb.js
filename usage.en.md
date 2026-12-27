@@ -125,6 +125,41 @@ coordinates of date in km. `Luna.parallax(date)` returns horizontal parallax
 in degrees, and `Luna.phase(date)` returns days since the most recent computed
 new moon at or before the requested time.
 
+### Optional planet corrections (3.2 preview)
+
+Mercury, Venus, Mars, Jupiter, Saturn, Uranus and Neptune accept two
+independent boolean options. Both default to `false`.
+
+- `lightTime` evaluates the planet at emission while keeping Earth at
+  reception. This changes the direction and the geocentric distance.
+- `aberration` applies first-order annual aberration using Earth's orbital
+  velocity at reception. It preserves the geocentric distance.
+
+```js
+import * as Orb from '@lizard-isana/orb';
+
+const date = new Date('2026-07-18T12:00:00Z');
+const mars = new Orb.Mars({ lightTime: true, aberration: true });
+const { ra, dec, distance } = mars.radec(date);
+const observer = { latitude: 35.658, longitude: 139.741, altitude: 0.025 };
+const { azimuth, elevation } = new Orb.Observation({ observer, target: mars }).azel(date);
+console.log(ra, dec, distance, azimuth, elevation);
+```
+
+Use `radec(date)` or `radecOfDate(date)` for geocentric RA in hours, Dec in
+degrees and distance in au. The resulting direction is referred to the
+equinox of the observation date. Pass the planet to `Observation` to
+include the same corrections in `azel(date)`. No further correction is
+applied to a supplied RA/Dec pair. A standalone `xyz(date)` remains
+geometric, heliocentric and J2000, even with both flags enabled.
+
+Both flags work with `vsop87a` for the planet and `earthVsop87a` for Earth.
+The velocity comes from differentiating the selected Earth series.
+Light-time iteration throws if it fails to converge. The two switches
+do not include diurnal aberration, gravitational deflection or atmospheric
+refraction. For the structured observer, set these flags on `observe()`
+itself, since the planet adapter uses `xyz()`.
+
 ### Compatible Kepler orbits
 
 ```js
@@ -495,8 +530,31 @@ const mars = new Orb.Mars({ vsop87a: 'full' });
 
 Modules are available for Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus,
 and Neptune. The coefficient source is vendored and generation is checked for
-reproducibility. Full data improves series truncation but does not add omitted
-light-time, aberration, or other corrections to compatible methods.
+reproducibility. Full tables reduce truncation of the series. Light time and
+annual aberration are separate options.
+
+Use `hasVSOP87A(name, 'full')` to check registration. In 3.2 the built-in
+tables use grouped coefficients internally. Reading a compact table through
+`resolveVSOP87ACoefficients(name)` expands that body's mutable five-column
+rows on demand. Existing and future instances then use those rows so edits
+remain visible. This can reduce throughput. Full tables retain their
+registered object identity.
+
+### How much does the full series help?
+
+[VSOP87](https://github.com/ctdk/vsop87/blob/master/vsop87.txt#L254-L280)
+uses orbital constants fitted to JPL DE200. Restoring every term retains that
+fit. In 13 samples at 30-month intervals from January 2000 to January 2030,
+the largest absolute geocentric range differences from Horizons DE441 were
+about 6,900 km for Uranus and 10,100 km for Neptune, using full Earth and
+planet tables with both corrections enabled. These are sampled differences,
+not error bounds. Comparing simultaneous geometric ranges showed that the
+DE200–DE441 difference accounts for most of each discrepancy at those dates.
+
+For a planetary overview, choose a series that fits your display scale.
+For a close flyby, use spacecraft and target ephemerides from the mission
+or [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) with matching epochs,
+centers, frames, time scales and correction settings.
 
 ## Models, accuracy, and omitted effects
 
@@ -555,3 +613,101 @@ corrections, and TLE/OMM epoch. Avoid tests based on the current time.
 ## License
 
 MIT — see [MIT-LICENSE](MIT-LICENSE).
+
+## 3.2 preview — sampled ephemerides and mean elements
+
+These opt-in ESM modules are available in the development build. The example
+uses synthetic data and a supplied pole in the sample frame. Replace the
+rows and GM together. For Horizons use geometric, planet-centered samples.
+Convert degree fields to radians, including the numerator of mean motion.
+
+```js
+import { createStateInterpolator, createElementInterpolator } from '@lizard-isana/orb/interpolation';
+import { fitMeanElements } from '@lizard-isana/orb/mean-elements/fit';
+import { propagateMeanElements, positionOnEllipse } from '@lizard-isana/orb/mean-elements';
+
+const epoch = 2461284.5;
+const meta = { center: 'mars', frame: 'ecliptic-j2000', timeScale: 'tdb', units: 'KM-S' };
+const stateAt = createStateInterpolator([
+  { jd: epoch, r: [9400, 0, 0], v: [0, 2.13, 0] },
+  { jd: epoch + 60 / 86400, r: [9399.13, 127.8, 0], v: [-0.029, 2.13, 0] }
+], { ...meta, maxGapSeconds: 90 });
+const middle = stateAt(epoch + 30 / 86400);
+
+const mu = 42828.375566;
+const a = 9400;
+const n = Math.sqrt(mu / a ** 3);
+const samples = Array.from({ length: 64 }, (_, day) => ({
+  jd: epoch + day, semiMajorAxis: a, eccentricity: 0, inclination: 0.2,
+  raan: 0.7 - day * 0.01, argumentOfPeriapsis: 0, trueAnomaly: n * day * 86400,
+  meanMotion: n
+}));
+const elementsAt = createElementInterpolator(samples, { ...meta, mu });
+const marker = elementsAt(epoch + 0.25);
+
+const fit = fitMeanElements(samples, { ...meta, mu, pole: [0, 0, 1] });
+const saved = JSON.stringify(fit);
+const model = JSON.parse(saved);
+const { r, ellipse } = propagateMeanElements(model, epoch + 15.5);
+const line = Array.from({ length: 361 }, (_, i) =>
+  positionOnEllipse(ellipse, i * Math.PI / 180)
+);
+console.log(middle.r, marker.r, model.fit, r, line.length);
+```
+
+Choose vector interpolation for closely spaced positions with velocity.
+Cubic Hermite interpolation returns the derivative as `v`. For osculating
+elements, propagate both bounding states and blend them with cosine weights.
+The velocity includes the weight derivative. Both functions return
+`{ jd, center, frame, timeScale, units, r, v }`. Supply strictly increasing
+Julian dates in one continuous `tt` or `tdb` scale, one center and either
+`ecliptic-j2000` or `equatorial-j2000`. Supply all angles in radians.
+`KM-S` uses km, seconds, km³/s² and rad/s. `AU-D` uses au, days, au³/day²
+and rad/day. Output uses KM-S. `jd` and optional `periapsisJD` remain days.
+`mu` is the central GM from the same source. Do not mix geometric and apparent states.
+
+An exact row returns a copy. Outside the table a query throws. Set
+`breakBefore: true` on the first row after a maneuver or set `maxGapSeconds`
+to reject queries within large gaps. With neither option all adjacent rows
+are connected. Large accelerations can cause large errors even over an hour.
+For an origin change, use the same epoch, scales, axes and units. For example,
+add Mars relative to the Sun to Phobos relative to Mars component by component,
+for both `r` and `v`.
+
+Use a fitted ellipse for display. Pass at least eight bound osculating rows
+spanning a revolution without a declared gap. Fit only on the chosen interval.
+Use `meanMotion` on every row or `meanMotionPrior` in the input units to
+resolve whole turns. Incorrect priors can alias a sparse time series. Check
+independent intermediate times. Omit `pole` to estimate an effective pole.
+A supplied direction fixes its sense, including retrograde orbits.
+`fixed: true` with a pole holds the orientation constant.
+
+The version 1 model stores the first JD, a unit pole, reference axis,
+constant size and shape, and initial angles with independent rates in rad/s.
+The local x axis is the normalized cross product of the indexed coordinate
+axis (0, 1, 2) with the pole. The y axis is pole × x. Inspect `fit.rmsKm`,
+`fit.maxKm` and `fit.warnings`. Short arcs can leave the pole poorly constrained.
+Circular and equatorial cases have ambiguous individual angles. The optimizer
+defaults to 120 iterations (1–400). Invalid data, ambiguous turns detected
+by the prior check and solver failure throw. A converged fit alone cannot
+establish forecast accuracy.
+
+The marker `r` is in km. Trace a single `ellipse` with eccentric anomaly in
+radians. Recompute its orientation when the display time changes. Outside
+the fit interval pass `{ extrapolate: true }` explicitly and inspect
+`extrapolated`. These display elements are distinct from SGP4 mean elements.
+
+### Migration from 3.1.3
+
+- `propagateTwoBody` in `@lizard-isana/orb/kepler` is the preferred name.
+  `propagateKepler` remains the same function, including its diagnostic name.
+- Pass the original UTC Date to `Orb.Kepler.xyz`. Obtain the corresponding
+  TT epoch from `new Orb.Time(date).jd_tt()`. Use differences in tabulated
+  TDB directly. Approximating TDB with TT ignores periodic differences.
+  orb.js provides no general TT–TDB conversion.
+- Compact VSOP87A terms were reselected over 1500–2500 with the same budgets.
+  Expect numerical changes. After registering full Earth coefficients,
+  `new Orb.Mars({ earthVsop87a: 'full' })` uses full Earth for RA/Dec and
+  compact Mars. Set `vsop87a: 'full'` as well for a registered full Mars.
+  For J2000 use `Orb.EclipticToEquatorialJ2000({date, ecliptic: mars.xyz(date), earthVsop87a: 'full'})`.
+  Missing tables throw. Both defaults remain compact.
