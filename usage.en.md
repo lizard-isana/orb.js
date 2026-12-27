@@ -1,6 +1,6 @@
-# orb.js v3.1 — Usage
+# orb.js v3.2 — Usage
 
-orb.js provides astronomical calculations without runtime dependencies. v3.1
+orb.js provides astronomical calculations without runtime dependencies. v3.2
 has a compatible package-root API for existing applications and additive
 structured ES-module subpaths for calculations that need explicit frames,
 centers, units, time scales, corrections, or provenance.
@@ -27,7 +27,7 @@ For a browser, load `dist/orb.js`. The complete UMD build exposes
 `window.Orb`. Pin an exact package version when using a CDN.
 
 ```html
-<script src="https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.0/dist/orb.js"></script>
 ```
 
 To report an unsupported runtime before loading the main bundle, load the
@@ -35,14 +35,14 @@ classic preflight first and conditionally add orb.js:
 
 ```html
 <div id="orb-status"></div>
-<script src="https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb-compat.min.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.0/dist/orb-compat.min.js"></script>
 <script>
   var report = OrbCompatibility.checkCompatibility();
   if (!report.supported) {
     document.getElementById('orb-status').textContent = report.message;
   } else {
     var script = document.createElement('script');
-    script.src = 'https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb.js';
+    script.src = 'https://unpkg.com/@lizard-isana/orb@3.2.0/dist/orb.js';
     document.head.appendChild(script);
   }
 </script>
@@ -125,7 +125,7 @@ coordinates of date in km. `Luna.parallax(date)` returns horizontal parallax
 in degrees, and `Luna.phase(date)` returns days since the most recent computed
 new moon at or before the requested time.
 
-### Optional planet corrections (3.2 preview)
+### Optional planet corrections
 
 Mercury, Venus, Mars, Jupiter, Saturn, Uranus and Neptune accept two
 independent boolean options. Both default to `false`.
@@ -340,13 +340,14 @@ helpers. Use these tokens when storing or exchanging structured metadata.
 
 ## Structured Kepler propagation
 
-`@lizard-isana/orb/kepler` exports `propagateKepler`, `elementsToState`,
+`@lizard-isana/orb/kepler` exports `propagateTwoBody` (also available as
+`propagateKepler`), `elementsToState`,
 `stateToElements`, `stumpffC`, `stumpffS`, and common `GM` values.
 
 ```js
-import { GM, propagateKepler } from '@lizard-isana/orb/kepler';
+import { GM, propagateTwoBody } from '@lizard-isana/orb/kepler';
 
-const next = propagateKepler(
+const next = propagateTwoBody(
   [7000, 0, 0],
   [0, 7.5, 1],
   600,
@@ -610,13 +611,9 @@ For reproducible work, record the package version, UTC instant and relevant
 time-scale inputs, frame, center, units, model options, observer location,
 corrections, and TLE/OMM epoch. Avoid tests based on the current time.
 
-## License
+## 3.2 — sampled ephemerides and mean elements
 
-MIT — see [MIT-LICENSE](MIT-LICENSE).
-
-## 3.2 preview — sampled ephemerides and mean elements
-
-These opt-in ESM modules are available in the development build. The example
+These ESM modules are available as separate subpaths. The example
 uses synthetic data and a supplied pole in the sample frame. Replace the
 rows and GM together. For Horizons use geometric, planet-centered samples.
 Convert degree fields to radians, including the numerator of mean motion.
@@ -711,3 +708,7 @@ the fit interval pass `{ extrapolate: true }` explicitly and inspect
   compact Mars. Set `vsop87a: 'full'` as well for a registered full Mars.
   For J2000 use `Orb.EclipticToEquatorialJ2000({date, ecliptic: mars.xyz(date), earthVsop87a: 'full'})`.
   Missing tables throw. Both defaults remain compact.
+
+## License
+
+MIT — see [MIT-LICENSE](MIT-LICENSE).

@@ -1,6 +1,6 @@
-# orb.js v3.1 — 使い方
+# orb.js v3.2 — 使い方
 
-orb.js は実行時依存ライブラリなしで天文計算を提供します。v3.1 には、既存アプリ
+orb.js は実行時依存ライブラリなしで天文計算を提供します。v3.2 には、既存アプリ
 ケーション向けの互換パッケージルート API と、座標系・中心・単位・時刻系・補正・
 出典を明示するための追加の構造化 ES module サブパスがあります。
 
@@ -26,7 +26,7 @@ import { createObserver } from '@lizard-isana/orb/observer';
 定義します。CDN を使う場合は正確なパッケージバージョンを固定してください。
 
 ```html
-<script src="https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.0/dist/orb.js"></script>
 ```
 
 本体を読む前に未対応環境を通知したい場合は、クラシックスクリプトの事前チェックを
@@ -34,14 +34,14 @@ import { createObserver } from '@lizard-isana/orb/observer';
 
 ```html
 <div id="orb-status"></div>
-<script src="https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb-compat.min.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.0/dist/orb-compat.min.js"></script>
 <script>
   var report = OrbCompatibility.checkCompatibility();
   if (!report.supported) {
     document.getElementById('orb-status').textContent = report.message;
   } else {
     var script = document.createElement('script');
-    script.src = 'https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb.js';
+    script.src = 'https://unpkg.com/@lizard-isana/orb@3.2.0/dist/orb.js';
     document.head.appendChild(script);
   }
 </script>
@@ -121,7 +121,7 @@ mars.xyz(date);   // 太陽中心・黄道 J2000、au
 `Luna.parallax(date)` は地平視差を度で、`Luna.phase(date)` は指定時刻以前で
 直近となる計算上の新月からの経過日数を返します。
 
-### 惑星の見かけの方向の補正（3.2 プレビュー）
+### 惑星の見かけの方向の補正
 
 水星・金星・火星・木星・土星・天王星・海王星には、以下の2つのオプションを
 個別に指定できます。どちらも真偽値で、既定は `false` です。
@@ -324,13 +324,14 @@ IAU 2006 歳差、IAU 2000B 章動、必要箇所の IAU 1982 恒星時回転、
 
 ## 構造化 Kepler 伝播
 
-`@lizard-isana/orb/kepler` は `propagateKepler`、`elementsToState`、
+`@lizard-isana/orb/kepler` は `propagateTwoBody`（別名 `propagateKepler`）、
+`elementsToState`、
 `stateToElements`、`stumpffC`、`stumpffS`、一般的な `GM` 値を公開します。
 
 ```js
-import { GM, propagateKepler } from '@lizard-isana/orb/kepler';
+import { GM, propagateTwoBody } from '@lizard-isana/orb/kepler';
 
-const next = propagateKepler(
+const next = propagateTwoBody(
   [7000, 0, 0],
   [0, 7.5, 1],
   600,
@@ -567,13 +568,9 @@ v3.1 はパッケージルート API を維持し、`/time`、`/frames`、`/geod
 中心、単位、モデルオプション、観測地点、補正、TLE/OMM 元期を記録してください。
 現在時刻に依存するテストは避けてください。
 
-## ライセンス
+## 3.2 — 暦の補間と平均軌道要素
 
-MIT — [MIT-LICENSE](MIT-LICENSE) を参照してください。
-
-## 3.2 プレビュー — 暦の補間と平均軌道要素
-
-開発版で追加したESモジュールです。以下は基準面の極を指定した合成データの例です。
+3.2 で追加した ES モジュールです。以下は基準面の極を指定した合成データの例です。
 Horizonsを使う場合は惑星中心の幾何学的なデータを選び、同じ出典のGMを使います。
 角度は平均運動の分子も含めて度からラジアンに変換します。
 
@@ -662,3 +659,7 @@ SGP4の平均要素とは別の描画用モデルです。
   地球だけを完全版にできます。火星も完全版にする場合は登録して `vsop87a: 'full'`
   も指定します。J2000では `Orb.EclipticToEquatorialJ2000({date, ecliptic: mars.xyz(date), earthVsop87a: 'full'})`
   を使います。未登録時は例外となり、既定はどちらも短縮版です。
+
+## ライセンス
+
+MIT — [MIT-LICENSE](MIT-LICENSE) を参照してください。

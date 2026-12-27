@@ -1,4 +1,4 @@
-# orb.js v3.1
+# orb.js v3.2
 
 [![CI](https://github.com/lizard-isana/orb.js/actions/workflows/ci.yml/badge.svg)](https://github.com/lizard-isana/orb.js/actions/workflows/ci.yml)
 
@@ -7,7 +7,7 @@ Keplerian propagation, SGP4/TLE and OMM satellites, observer coordinates, and
 event searches. orb.js has no runtime dependencies and provides CommonJS, ES
 module, and browser UMD builds.
 
-> **Using orb.js v2?** v3.1 keeps the familiar synchronous `Orb.*` call shapes,
+> **Using orb.js v2?** v3.2 keeps the familiar synchronous `Orb.*` call shapes,
 > but the package name, distribution files, browser baseline, and some
 > numerical semantics have changed. Read the
 > [v2 to v3.1 migration guide](migration-v2-to-v3.1.en.md) or
@@ -19,19 +19,26 @@ module, and browser UMD builds.
 npm install @lizard-isana/orb
 ```
 
-## 3.2 development preview
+## Changes in 3.2.0
 
-The v3 development branch adds sampled state and osculating-element
-interpolation, fitting and propagation of display orbits for planetary
-moons, and the preferred `propagateTwoBody` alias. The compact VSOP87A
-tables have new term selections. Earth precision for planetary RA/Dec
-can now be selected independently. For the seven other planets, use
-`new Orb.Mars({ lightTime: true, aberration: true })` or the corresponding
-planet constructor to correct RA/Dec and observed directions. Both flags
-default to `false` and leave heliocentric `xyz()` unchanged.
-These changes await release.
-See the final section of [Usage](usage.en.md) or [使い方](usage.ja.md)
-for runnable examples, units, limitations and migration from 3.1.3.
+- Use `/interpolation` to interpolate sampled state vectors or osculating
+  elements. For a representative orbit of a planetary moon, fit a model
+  once with `/mean-elements/fit`, then use `/mean-elements` to propagate
+  the marker and draw an ellipse at a single display epoch. Check residuals
+  and the fitted interval before reusing a model.
+- In `/kepler`, `propagateTwoBody` is the preferred name for
+  `propagateKepler`. Both names reference the same function.
+- Compact VSOP87A tables select different terms for 1500–2500. Expect
+  numerical changes even with default options. Recheck saved position and
+  direction baselines. Full tables remain optional. Set `earthVsop87a`
+  independently of `vsop87a` to choose the Earth model for a planet.
+- For Mercury through Neptune excluding Earth, use options such as
+  `new Orb.Mars({ lightTime: true, aberration: true })` for RA/Dec and
+  observed directions. Both corrections default to `false` and leave
+  heliocentric `xyz()` unchanged.
+
+See [Usage](usage.en.md) or [使い方](usage.ja.md) for runnable examples,
+units, limitations and migration from 3.1.3.
 
 ## Numerical changes in 3.1.3
 
@@ -119,7 +126,7 @@ requested.
 `dist/orb.js` is the complete UMD build and exposes `window.Orb`:
 
 ```html
-<script src="https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.0/dist/orb.js"></script>
 <script>
   const moon = new Orb.Luna().radec(new Date());
 </script>
@@ -130,14 +137,14 @@ small classic-script preflight first:
 
 ```html
 <div id="orb-status"></div>
-<script src="https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb-compat.min.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.0/dist/orb-compat.min.js"></script>
 <script>
   var report = OrbCompatibility.checkCompatibility();
   if (!report.supported) {
     document.getElementById('orb-status').textContent = report.message;
   } else {
     var script = document.createElement('script');
-    script.src = 'https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb.js';
+    script.src = 'https://unpkg.com/@lizard-isana/orb@3.2.0/dist/orb.js';
     document.head.appendChild(script);
   }
 </script>
@@ -168,6 +175,7 @@ browser Temporal API.
 
 ## Documentation
 
+- [Online manual](https://lizard-isana.github.io/orb.js-docs/) · [オンラインマニュアル](https://lizard-isana.github.io/orb.js-docs/ja/)
 - [Usage (English)](usage.en.md)
 - [使い方（日本語）](usage.ja.md)
 - [Migrating from v2.4.1 to v3.1](migration-v2-to-v3.1.en.md)
