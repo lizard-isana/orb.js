@@ -24,3 +24,7 @@ jobs:
       - name: Check dist is in sync with src
         run: git diff --exit-code dist/
       - run: npm test
+      - name: Check optional star catalogues and constellation lines
+        run: |
+          node --test supplement/test/*.test.mjs
+          node supplement/sky.mjs

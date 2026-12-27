@@ -185,6 +185,17 @@ The usage guides cover the compatible and structured APIs, models, units,
 frames, accuracy, ignored effects, optional VSOP data, events, and SGP4
 semantics.
 
+## Optional star catalogues and constellation lines
+
+The [sky supplement](supplement/README.md) provides three HYG 4.2 star
+catalogues, Japanese star names and line figures for all 88 constellations.
+Each catalogue includes every line endpoint. Join stars and lines by HIP
+number. The supplement includes a working example for local sky coordinates.
+
+These files are distributed separately from npm and the browser bundles.
+The star data and Japanese star labels use CC BY-SA 4.0. The constellation
+figures and code use MIT.
+
 ## Development
 
 ```sh
