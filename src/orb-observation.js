@@ -38,17 +38,17 @@ const coordinateKind = (target) => {
   );
 }
 
-const distanceUnit = (target, required = false) => {
-  const keywords = target && target.unit_keywords;
-  if (typeof keywords === 'string') {
-    if (/km/i.test(keywords)) return 'km';
-    if (/au/i.test(keywords)) return 'au';
+const distanceUnit = (target, kind = 'rectangular') => {
+  const keywords = target.unit_keywords;
+  if (typeof keywords !== 'string' || !keywords.trim()) {
+    throw new TypeError(`Observation: ${kind} target unit_keywords must identify km or au`);
   }
-  if (!required) return undefined;
-  if (keywords == undefined || keywords === '') {
-    throw new TypeError('Observation: rectangular target unit_keywords must identify km or au');
-  }
-  throw new RangeError(`Observation: unsupported rectangular unit_keywords '${keywords}'`);
+  // Ignore angular labels when checking distance. A velocity cannot stand in for it.
+  const units = keywords.trim().toLowerCase().split(/\s+/)
+    .filter(token => !/^(degrees?|hours?)$/.test(token)).join(' ');
+  if (units === 'km' || units === 'km km/s') return 'km';
+  if (units === 'au' || units === 'au au/d' || units === 'au au/day') return 'au';
+  throw new RangeError(`Observation: unsupported ${kind} unit_keywords '${keywords}'`);
 }
 
 export class Observer {
@@ -134,7 +134,7 @@ export class Observation {
   RectToHorizontal = (time,rect) => {
     const coordinates = rectangularCoordinates(rect);
     const kind = coordinateKind(rect);
-    const inputUnit = distanceUnit(rect, true);
+    const inputUnit = distanceUnit(rect);
     if (kind === 'ecliptic') {
       throw new RangeError(
         'Observation.RectToHorizontal: ecliptic coordinates must be converted to equatorial coordinates first'
@@ -155,7 +155,6 @@ export class Observation {
         unit_keywords: 'km'
       }
     }
-    const distance_unit = ' km';
     const rad = Constant.RAD;
     const observer = this.observer;
     const lat = finiteNumber(observer.latitude, 'observer latitude');
@@ -188,7 +187,7 @@ export class Observation {
     "distance": range,
     "atmospheric_refraction":atmospheric_refraction,
     "coordinate_keywords":"horizontal spherical",
-    "unit_keywords": "degree" + distance_unit
+    "unit_keywords": "degree km"
    }
   }
 
@@ -200,38 +199,28 @@ export class Observation {
       );
     }
     const time = new Time(date)
-    let horizontal,radec,distance_unit
+    let horizontal
 
     // When the target's distance and its unit are known, go through the
     // rectangular path so the observer's geocentric position is subtracted:
     // this applies diurnal parallax (up to ~1 degree for the Moon). Targets
-    // without a usable distance keep the purely angular conversion.
+    // without a distance keep the purely angular conversion.
     const HorizontalFromRadec = (radec_obj) => {
       if (!radec_obj || typeof radec_obj !== 'object'
         || radec_obj.ra == undefined || radec_obj.dec == undefined) {
         throw new TypeError('Observation: radec target must contain both ra and dec');
       }
-      const unit = distanceUnit(radec_obj);
-      if (radec_obj.distance != undefined && unit != undefined) {
-        return this.RectToHorizontal(time, RadecToXYZ({
-          ...radec_obj,
-          unit_keywords: unit
-        }))
-      }
-      return this.RadecToHorizontal(time, radec_obj)
-    }
-    const DistanceUnitFromRadec = (h, radec_obj) => {
-      if (h.unit_keywords != undefined) {
-        const unit = distanceUnit(h);
-        return unit == undefined ? '' : ' ' + unit;
-      }
-      const unit = distanceUnit(radec_obj);
-      return unit == undefined ? '' : ' ' + unit;
+      if (radec_obj.distance == undefined) return this.RadecToHorizontal(time, radec_obj);
+      const unit = distanceUnit(radec_obj, 'RA/Dec');
+      return this.RectToHorizontal(time, RadecToXYZ({
+        ...radec_obj,
+        unit_keywords: unit
+      }));
     }
     const HorizontalFromRect = (rect_obj) => {
       rectangularCoordinates(rect_obj);
       const kind = coordinateKind(rect_obj);
-      distanceUnit(rect_obj, true);
+      distanceUnit(rect_obj);
       let converted = rect_obj;
       if(kind === 'ecliptic'){
         const targetDate = rect_obj.date != undefined ? rect_obj.date : date;
@@ -246,18 +235,13 @@ export class Observation {
     const hasAllXyz = target.x != undefined && target.y != undefined && target.z != undefined;
     if(hasRa && hasDec){
       horizontal = HorizontalFromRadec(target)
-      distance_unit = DistanceUnitFromRadec(horizontal, target)
     }else if(hasAllXyz){
       horizontal = HorizontalFromRect(target)
-      distance_unit = ' ' + distanceUnit(horizontal, true)
     }else if(typeof target.radec === 'function'){
-      radec = target.radec(date)
-      horizontal = HorizontalFromRadec(radec)
-      distance_unit = DistanceUnitFromRadec(horizontal, radec)
+      horizontal = HorizontalFromRadec(target.radec(date))
     }else if(typeof target.xyz === 'function'){
       const rect = target.xyz(date);
       horizontal = HorizontalFromRect(rect)
-      distance_unit = ' ' + distanceUnit(horizontal, true)
     }else if(hasRa || hasDec){
       throw new TypeError('Observation: radec target must contain both ra and dec');
     }else if(hasAnyXyz){
@@ -277,7 +261,7 @@ export class Observation {
       "atmospheric_refraction":horizontal.atmospheric_refraction,
       "date":date,
       "coordinate_keywords":"horizontal spherical",
-      "unit_keywords": "degree" + distance_unit
+      "unit_keywords": horizontal.unit_keywords ?? "degree"
     }
   }
 }

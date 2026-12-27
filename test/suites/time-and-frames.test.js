@@ -99,3 +99,31 @@ test('legacy obliquity and nutation stay within the ERFA residual envelope', () 
     );
   }
 });
+
+test('Time.doy handles the Date.UTC two-digit year range', () => {
+  for (const year of ['0001', '0099', '0100']) {
+    assert.strictEqual(new Orb.Time(new Date(year + '-01-01T06:00:00Z')).doy(), 1.25);
+  }
+  assert.strictEqual(new Orb.Time(new Date('0004-03-01T00:00:00Z')).doy(), 61);
+});
+
+test('Legacy Julian dates reject omitted calendar labels consistently', () => {
+  for (const day of ['05', '10', '14']) {
+    const date = new Date('1582-10-' + day + 'T12:00:00Z');
+    assert.throws(() => new Orb.Time(date).jd(), /1582/);
+    assert.throws(() => Orb.Nutation(date), /1582/);
+    assert.throws(() => Orb.Obliquity(date), /1582/);
+  }
+});
+
+test('J2000 plane helpers use the same fixed mean obliquity', () => {
+  const date = new Date('2026-07-18T00:00:00Z');
+  const position = { x: 0, y: 1, z: 0, center: 'earth' };
+  const converted = Orb.ConvertRectangularPlane({ position, to_plane: 'equatorial', epoch: 'j2000' });
+  const reference = Orb.EclipticToEquatorialJ2000({ date, ecliptic: position });
+  const eps = 84381.448 * Math.PI / (180 * 3600);
+  for (const result of [converted, reference]) {
+    assert.ok(Math.abs(result.y - Math.cos(eps)) < 1e-14);
+    assert.ok(Math.abs(result.z - Math.sin(eps)) < 1e-14);
+  }
+});

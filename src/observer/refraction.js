@@ -23,8 +23,8 @@ export function validateRefractionConditions(conditions) {
   if (pressure <= 0) {
     throw new RangeError('observer: refraction.pressure must be greater than zero hPa');
   }
-  if (temperature <= -273.15) {
-    throw new RangeError('observer: refraction.temperature must be above absolute zero');
+  if (temperature <= -273) {
+    throw new RangeError('observer: refraction.temperature must exceed -273 °C for this model');
   }
   return Object.freeze({ pressure, temperature });
 }

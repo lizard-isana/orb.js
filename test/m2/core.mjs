@@ -215,7 +215,8 @@ test('invalid and non-convergent inputs fail explicitly', () => {
 });
 
 test('legacy Orb.Kepler stays within the frozen v3 compatibility envelope', () => {
-  const epochMs = Date.parse('2026-07-18T00:00:00Z');
+  // Keep the historical elapsed days. The fixture's 2461239.5 now denotes TT.
+  const epochMs = Date.parse('2026-07-18T00:00:00Z') - 69184;
   for (const orbit of Object.values(legacy.orbits)) {
     const elements = { ...legacy.common, ...orbit.elements };
     const instance = new Orb.Kepler(elements);

@@ -4,6 +4,7 @@ const assert = require('assert');
 const Orb = require('../../dist/orb.js');
 const { test } = require('../helpers/harness.js');
 const { loadReferenceFixture } = require('../helpers/reference-fixture.js');
+const LUNAR_TT = loadReferenceFixture('lunar-tt-regression.json');
 const CORRECTED = loadReferenceFixture('pr35-regression.json');
 
 const HORIZONS_SUN = loadReferenceFixture('horizons-sun-2026-07-18.json');
@@ -16,8 +17,8 @@ test('Mars mass in kg agrees with JPL at four significant figures', () => {
 test('Luna preserves corrected distance and new moon anomaly terms', () => {
   const moon = new Orb.Luna();
   const ref = CORRECTED.moon;
-  const distance = moon.latlng(new Date(ref.distanceUtc)).distance;
-  assert.ok(Math.abs(distance - ref.distance) < CORRECTED.tolerance.rangeKm, 'distance=' + distance);
+  const distance = moon.latlng(new Date(LUNAR_TT.distanceUtc)).distance;
+  assert.ok(Math.abs(distance - LUNAR_TT.distance) < LUNAR_TT.tolerance.rangeKm, 'distance=' + distance);
   const phase = moon.phase(new Date(ref.phaseUtc));
   assert.ok(Math.abs(phase - ref.phase) < CORRECTED.tolerance.phaseDays, 'phase=' + phase);
 });
@@ -129,4 +130,15 @@ test('planet radec uses the explicit of-date pipeline', () => {
   const explicit = mars.radecOfDate(date);
   assert.ok(Math.abs(automatic.ra - explicit.ra) < 1e-12, 'RA mismatch');
   assert.ok(Math.abs(automatic.dec - explicit.dec) < 1e-12, 'Dec mismatch');
+});
+
+test('Luna uses one TT offset and moves continuously across a UTC month boundary', () => {
+  const moon = new Orb.Luna();
+  const date = new Date('2026-08-01T00:00:00.000Z');
+  assert.strictEqual(+moon.getTerrestrialTimeDate(date) - date.getTime(), 69184);
+  assert.strictEqual(moon.latlng(date).obliquity, Orb.Obliquity(date));
+  const before = moon.xyz(new Date(+date - 1));
+  const after = moon.xyz(date);
+  const meters = 1000 * Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z);
+  assert.ok(meters > 0.8 && meters < 1.3, 'lunar displacement in 1 ms: ' + meters);
 });

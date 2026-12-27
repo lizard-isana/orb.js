@@ -25,6 +25,7 @@ test('compatibility: current runtime passes the documented built-in checks', () 
   assert.deepStrictEqual(report.failed, []);
   assert.ok(report.checked.includes('Array.prototype.at'));
   assert.ok(report.checked.includes('Math.atanh'));
+  assert.ok(report.checked.includes('Math.asinh'));
   assert.strictEqual(Orb.BROWSER_BASELINE, Preflight.BROWSER_BASELINE);
   assert.strictEqual(Orb.checkCompatibility().supported, true);
 });

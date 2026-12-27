@@ -146,6 +146,17 @@ Compatible elements use degrees, au, and TT Julian dates. Specify either
 `mean_anomaly` plus `epoch`. `Orb.CartesianToKeplerian` converts a compatible
 state back to elements.
 
+Use `new Orb.Time(date).jd_tt()` to derive epochs from UTC dates. If existing
+code passed `jd()` to compensate for the behavior through 3.1.2, remove that
+workaround. Leave published TT epochs unchanged. A phase is required.
+For ellipses the epoch/anomaly pair takes precedence. For open orbits
+an explicit periapsis time takes precedence. Otherwise use a signed
+mean anomaly in degrees, without wrapping it at 360°. For a parabola,
+supply the periapsis distance. Its anomaly convention in radians is
+`M = D + D³/3`, where `D = tan(trueAnomaly/2)`. The inverse returns
+`Infinity` for the parabolic semi-major axis. Use the finite periapsis
+distance when serializing the orbit.
+
 ### Compatible SGP4
 
 ```js
@@ -162,6 +173,9 @@ iss.latlng(date); // WGS-84 latitude/longitude in degrees, altitude in km
 Near-Earth and deep-space propagation use the Vallado SGP4/SDP4 implementation.
 Propagation uses WGS-72 gravity constants; geodetic output uses WGS-84. See
 “Structured SGP4 semantics” for the model contract and limitations.
+
+Both APIs throw on SGP4 error 6 (decayed orbit), including when the
+propagator returned a finite position.
 
 ### Compatible observations
 
@@ -180,7 +194,9 @@ Azimuth is north = 0 degrees and east = 90 degrees. Observer latitude and
 longitude are degrees and altitude is km on WGS-84. A target can be a supported
 orb.js body, a coordinate object returned by one, or a plain `{ ra, dec }`
 fixed direction (hours and degrees). Known-distance targets are topocentric;
-plain RA/Dec directions are treated as infinitely distant.
+plain RA/Dec directions are treated as infinitely distant. When supplying
+`distance` or rectangular coordinates, include an explicit `km` or `au`
+in `unit_keywords`. A velocity alone does not establish distance units.
 
 The compatible result reports `atmospheric_refraction` but does not add it to
 `elevation`. Unsupported or ambiguous coordinate and unit combinations throw
@@ -200,6 +216,12 @@ an explanatory error instead of being guessed.
 | `gmst82()` | IAU 1982 Greenwich mean sidereal time, hours |
 | `gmst()` | deprecated alias of `gast()` |
 | `doy()` | fractional UTC day of year as a number |
+
+Legacy Julian dates follow the historical transition from October 4 to
+October 15, 1582. The omitted labels throw a RangeError. The structured
+`AstroInstant` timeline is unchanged. J2000 plane rotations use fixed
+mean obliquity. Lunar coordinates and phase use TT internally, so pass
+the original UTC Date to both.
 
 Coordinate helpers include `RadecToXYZ`, `XYZtoRadec`,
 `EclipticToEquatorial`, `EquatorialToEcliptic`, `EclipticJ2000ToDate`,
@@ -305,9 +327,8 @@ propagation, not an Earth satellite force model.
 For state/element round trips, prefer structured `stateToElements()`: it
 defines circular and equatorial singular conventions (`raan` and/or
 `argumentOfPeriapsis` become zero and the remaining angle carries the physical
-longitude). The compatible `Orb.Cartesian` constructor predates those
-conventions; its angular fields can be `NaN` for exactly circular or
-equatorial states and should not be used for those singular cases.
+longitude). The compatible `Orb.Cartesian` now uses the same
+singular conventions, returning angles in degrees.
 
 ## Structured Earth/Sun and observer
 
@@ -353,7 +374,8 @@ The third `observe` argument is optional. Omission is exactly:
 Thus the default uses modern coordinate transforms and topocentric vector
 subtraction, but remains geometric and airless. Light time, annual aberration,
 and atmospheric refraction are independently opt-in. Refraction pressure is
-hPa and temperature is degrees Celsius.
+hPa and temperature is degrees Celsius. The model requires a temperature
+above −273 °C to keep its scale factor positive.
 
 Observation angles are radians and distances are km. `range` is observer to
 target; `geocentricDistance` is Earth center to target. With `meta: true`, the
@@ -396,8 +418,9 @@ and `maxEvaluations`. The step controls coarse bracketing; tolerance is the
 maximum remaining time interval after refinement. Exceeding either bound or
 reaching `maxIterations` before tolerance is met throws instead of returning an
 unconverged event. Crossing searches use `(from, to]`; `findMaximum()` includes
-both endpoints and refines the adjacent interval even when the best coarse
-sample is an endpoint. An interior sample equal to the threshold is a crossing only when
+both endpoints and compares all resolved peaks after refinement, including
+endpoint-adjacent candidates. The grid and refinements share one evaluation
+budget. An interior sample equal to the threshold is a crossing only when
 the nearest nonzero samples on its two sides have opposite signs; merely
 touching the threshold does not split an event interval. A satellite pass must
 have positive duration greater than the search tolerance, so a rise exactly at

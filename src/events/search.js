@@ -238,25 +238,22 @@ export function findCrossings(fn, from, to, options = {}) {
 export function findMaximum(fn, from, to, options = {}) {
   const context = searchContext(fn, from, to, options);
   const points = sample(context);
-  let bestIndex = 0;
-  for (let index = 1; index < points.length; index += 1) {
-    if (points[index].value > points[bestIndex].value) bestIndex = index;
+  const last = points[points.length - 1];
+  let best = last.value > points[0].value ? last : points[0];
+  for (const peak of refinedPeaks(context, points)) {
+    if (peak.value > best.value) best = peak;
   }
-  const leftIndex = Math.max(0, bestIndex - 1);
-  const rightIndex = Math.min(points.length - 1, bestIndex + 1);
-  const peak = refineMaximum(
-    context,
-    points[leftIndex].instant,
-    points[rightIndex].instant,
-    points.slice(leftIndex, rightIndex + 1)
-  );
-  return Object.freeze({ ...peak, evaluations: context.evaluations() });
+  return Object.freeze({ ...best, evaluations: context.evaluations() });
 }
 
 export function findLocalMaxima(fn, from, to, options = {}) {
   const context = searchContext(fn, from, to, options);
-  const points = sample(context);
-  const maxima = [];
+  return Object.freeze(Array.from(refinedPeaks(context, sample(context)), Object.freeze));
+}
+
+// Use a single evaluation budget for the grid and all candidate brackets.
+// A lower grid sample can be closer to a higher, off-grid peak.
+function* refinedPeaks(context, points) {
   for (let index = 0; index < points.length;) {
     let endIndex = index;
     while (endIndex + 1 < points.length
@@ -272,7 +269,12 @@ export function findLocalMaxima(fn, from, to, options = {}) {
     let bracketRight;
     let requireImprovement = false;
 
-    if (hasLeft && hasRight
+    if (!hasLeft && !hasRight && points.length === 2) {
+      // A short pass may have equal elevations at rise and set.
+      bracketLeft = index;
+      bracketRight = endIndex;
+      requireImprovement = true;
+    } else if (hasLeft && hasRight
         && points[index].value > points[leftIndex].value
         && points[index].value > points[rightIndex].value) {
       bracketLeft = leftIndex;
@@ -297,11 +299,9 @@ export function findLocalMaxima(fn, from, to, options = {}) {
         points.slice(index, endIndex + 1)
       );
       if (!requireImprovement || peak.value > points[index].value) {
-        maxima.push(Object.freeze({ instant: peak.instant, value: peak.value }));
+        yield peak;
       }
     }
     index = endIndex + 1;
   }
-  maxima.sort((left, right) => left.instant.differenceSeconds(right.instant));
-  return Object.freeze(maxima);
 }

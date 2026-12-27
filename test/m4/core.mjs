@@ -104,6 +104,27 @@ test('bounded search refines crossings and maxima without Date arithmetic', () =
   assert.ok(Math.abs(nearEndpoint.instant.differenceSeconds(from) - 0.3) < 0.001);
 });
 
+test('global maximum compares every resolved peak within one evaluation budget', () => {
+  const from = AstroInstant.fromUnixMs(0);
+  const to = from.addSeconds(10);
+  const options = { stepSeconds: 1, toleranceSeconds: 0.001 };
+  let calls = 0;
+  const fn = (instant) => {
+    calls++;
+    const t = instant.differenceSeconds(from);
+    return Math.max(1 - (t - 2) ** 2, 1.1 - (t - 7.4) ** 2);
+  };
+  const best = findMaximum(fn, from, to, options);
+  assert.strictEqual(best.evaluations, calls);
+  assert.ok(Math.abs(best.instant.differenceSeconds(from) - 7.4) < 0.001);
+  assert.throws(() => findMaximum(fn, from, to, {
+    ...options, maxEvaluations: best.evaluations - 1
+  }), /maxEvaluations/);
+  const peak = findMaximum(t => -((t.differenceSeconds(from) - 0.5) ** 2),
+    from, from.addSeconds(1), options);
+  assert.ok(Math.abs(peak.instant.differenceSeconds(from) - 0.5) < 0.001);
+});
+
 test('local maxima merge adjacent equal samples and remain time ordered', () => {
   const from = AstroInstant.fromUnixMs(0);
   const to = from.addSeconds(10);

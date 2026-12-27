@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "source": "orb.js lunar TT correction",
+  "sourceVersion": "3.1.3 candidate",
+  "procedure": "Evaluate Luna.latlng at the Meeus 47.a UTC input and Observation.azel for the Moon at the site and instants of horizons-topocentric-tokyo-2026-07-18.json.",
+  "instant": "UTC as listed",
+  "timeScale": "UTC input converted once to TT",
+  "frame": "Geocentric ecliptic of date and topocentric horizontal",
+  "center": "Earth and Tokyo observer",
+  "units": {
+    "distance": "km",
+    "azimuth": "degree",
+    "elevation": "degree"
+  },
+  "accuracy": "Regression only. See the independent Meeus and Horizons tests for accuracy.",
+  "tolerance": {
+    "angleDeg": 1e-9,
+    "rangeKm": 0.000001
+  },
+  "distanceUtc": "1992-04-11T23:59:01.816Z",
+  "observer": {
+    "2026-07-18T00:00:00Z": {
+      "azimuth": 86.28836860826605,
+      "elevation": 2.8320121000345604,
+      "distance": 375716.80886313657
+    },
+    "2026-07-18T06:00:00Z": {
+      "azimuth": 176.51679876809314,
+      "elevation": 57.414302607738826,
+      "distance": 372209.16415442113
+    },
+    "2026-07-18T12:00:00Z": {
+      "azimuth": 268.9856213216781,
+      "elevation": 3.97320294340101,
+      "distance": 378640.031069327
+    },
+    "2026-07-18T18:00:00Z": {
+      "azimuth": 347.7086129194221,
+      "elevation": -53.796529249259336,
+      "distance": 385805.3352744894
+    },
+    "2026-07-19T00:00:00Z": {
+      "azimuth": 85.0160561429576,
+      "elevation": -9.708718427989599,
+      "distance": 383229.1348050312
+    }
+  },
+  "distance": 368409.6848161269
+}

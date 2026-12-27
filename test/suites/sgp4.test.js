@@ -93,3 +93,12 @@ test('SGP4 propagates ISS to a plausible LEO state', () => {
   assert.ok(Math.abs(g.latitude) <= 51.7, 'latitude=' + g.latitude);
   assert.ok(g.altitude > 400 && g.altitude < 440, 'altitude=' + g.altitude);
 });
+
+test('SGP4 rejects decayed positions even when propagation returned a vector', () => {
+  const sat = new Orb.SGP4(ISS_TLE);
+  const date = new Date('2030-01-01T00:00:00Z');
+  for (const method of ['xyz', 'latlng']) {
+    assert.throws(() => sat[method](date), /error 6.*decayed/);
+  }
+  assert.ok(Number.isFinite(sat.xyz(sat.ParseEpoch()).x));
+});

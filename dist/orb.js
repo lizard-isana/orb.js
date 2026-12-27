@@ -118,6 +118,24 @@
     return str.slice(0 - length)
   };
 
+  // Meeus, Astronomical Algorithms, ch. 7. The legacy API switches from
+  // Julian to Gregorian labels. AstroInstant uses the Unix timeline instead.
+  function legacyJulianDate(year, month, day, fraction) {
+    if (year === 1582 && month === 10 && day >= 5 && day <= 14) {
+      throw new RangeError('Legacy Julian date: 1582-10-05 through 1582-10-14 are omitted');
+    }
+    const gregorian = year > 1582
+      || (year === 1582 && (month > 10 || (month === 10 && day >= 15)));
+    if (month <= 2) {
+      year -= 1;
+      month += 12;
+    }
+    const century = Math.floor(year / 100);
+    const offset = gregorian ? 2 - century + Math.floor(century / 4) : 0;
+    return Math.floor(365.25 * (year + 4716))
+      + Math.floor(30.6001 * (month + 1)) + day - 1524.5 + offset + fraction;
+  }
+
   const LEAP_SECONDS$1 = Object.freeze([
     [Date.UTC(1972, 0, 1), 10],
     [Date.UTC(1972, 6, 1), 11],
@@ -238,27 +256,13 @@
   }
 
   const JulianDateTt = (date) => {
-    let year = date.getUTCFullYear();
-    let month = date.getUTCMonth() + 1;
-    const day = date.getUTCDate();
     const time_in_day = date.getUTCHours() / 24
       + date.getUTCMinutes() / 1440
       + date.getUTCSeconds() / 86400
       + date.getUTCMilliseconds() / 86400000;
-    if (month <= 2) {
-      year = year - 1;
-      month = month + 12;
-    }
-    const julian_day = Math.trunc(365.25 * (year + 4716))
-      + Math.trunc(30.6001 * (month + 1)) + day - 1524.5;
-    let transition_offset;
-    if (julian_day < 2299160.5) {
-      transition_offset = 0;
-    } else {
-      const tmp = Math.trunc(year / 100);
-      transition_offset = 2 - tmp + Math.trunc(tmp / 4);
-    }
-    const jd = julian_day + transition_offset + time_in_day;
+    const jd = legacyJulianDate(
+      date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate(), time_in_day
+    );
     return jd + ttMinusUtc(date.getTime()) / 86400;
   };
 
@@ -348,26 +352,7 @@
       return this.hours / 24 + this.minutes / 1440 + this.seconds / 86400 + this.milliseconds / 86400000;
     }
 
-    // Meeus, J. 1998. Astronomical Algorithms (2nd ed.). Willmann-Bell.
-    jd = () => {
-      let year = this.year;
-      let month = this.month;    let day = this.day;
-      let time_in_day = this.time_in_day();
-      if (month <= 2) {
-        year = year - 1;
-        month = month + 12;
-      }
-      const julian_day = Math.trunc(365.25*(year+4716))+Math.trunc(30.6001*(month+1))+day-1524.5;
-      let transition_offset;
-      if (julian_day < 2299160.5) {
-        transition_offset = 0;
-      } else {
-        const tmp = Math.trunc(year/100);
-        transition_offset = 2-tmp+Math.trunc(tmp/4);
-      }
-      const jd = julian_day + transition_offset + time_in_day;
-      return jd;
-    }
+    jd = () => legacyJulianDate(this.year, this.month, this.day, this.time_in_day());
 
     //Greenwich Mean Sidereal Time (IAU 1982 model) in hours. This is also the
     //rotation angle that pairs with the TEME frame of SGP4 (Vallado,
@@ -495,9 +480,10 @@
 
     doy = () =>  {
       const d = this.date;
-      const d0 = Date.UTC(d.getUTCFullYear() - 1, 11, 31, 0, 0, 0);
-      const doy = (d.getTime() - d0) / (1000 * 60 * 60 * 24);
-      return doy
+      // Date.UTC interprets years 0..99 as 1900..1999.
+      const start = new Date(0);
+      start.setUTCFullYear(d.getUTCFullYear(), 0, 1);
+      return 1 + (d.getTime() - start.getTime()) / 86400000;
     }
   }
 
@@ -14728,12 +14714,12 @@
     return normalized === 'j2000' ? 'j2000' : 'of_date';
   };
 
-  const resolveObliquityForEpoch = ({ date = null, epoch = 'of_date' } = {}) => {
-    const targetDate = date instanceof Date ? date : new Date(date ? date : Date.now());
-    const referenceDate = normalizeEpoch(epoch) === 'j2000'
-      ? J2000Epoch
-      : targetDate;
-    return Obliquity(referenceDate);
+  // Mean obliquity at J2000.0 (IAU 1976), without nutation.
+  const J2000_MEAN_OBLIQUITY = 84381.448 / 3600;
+
+  const resolveObliquityForEpoch = ({ date, epoch }) => {
+    if (normalizeEpoch(epoch) === 'j2000') return J2000_MEAN_OBLIQUITY;
+    return Obliquity(date instanceof Date ? date : new Date(date ?? Date.now()));
   };
 
   const heliocentricDistanceUnit = (ecliptic) => {
@@ -14819,7 +14805,7 @@
     const theta = (2004.3109 * t - 0.42665 * t * t - 0.041833 * t * t * t) * arcsecond;
 
     // J2000 ecliptic -> J2000 equatorial.
-    const obliquityJ2000 = (23 + 26.0 / 60 + 21.448 / 3600) * rad;
+    const obliquityJ2000 = J2000_MEAN_OBLIQUITY * rad;
     const ex = vector.x;
     const ey = Math.cos(obliquityJ2000) * vector.y - Math.sin(obliquityJ2000) * vector.z;
     const ez = Math.sin(obliquityJ2000) * vector.y + Math.cos(obliquityJ2000) * vector.z;
@@ -15031,7 +15017,7 @@
   const EclipticToEquatorialJ2000 = function (parameter) {
     const date = parameter.date;
     const ecliptic = geocentricEcliptic(parameter);
-    const obliquity = MeanObliquity(J2000Epoch);
+    const obliquity = J2000_MEAN_OBLIQUITY;
     const equatorial = rotateEclipticToEquatorial({ ecliptic: ecliptic, obliquity: obliquity });
     return copyCenterMetadata({
       'x': equatorial.x,
@@ -15339,14 +15325,14 @@
 
     getTerrestrialTimeDate = (date) => {
       var time = new Time(date);
-      return new Date(date.getTime() + time.delta_t() * 1000);
+      return new Date(date.getTime() + time.tt_minus_utc() * 1000);
     }
 
     latlng = (date) => {
-      var tt_date = this.getTerrestrialTimeDate(date);
-      var time = new Time(tt_date);
+      // The series needs TT. Nutation and Obliquity convert their UTC input internally.
+      var time = new Time(date);
       var rad = Constant.RAD;
-      var jd = time.jd();
+      var jd = time.jd_tt();
 
       //ephemeris days from the epch J2000.0
       var t = (jd - 2451545.0) / 36525;
@@ -15446,8 +15432,8 @@
       var true_longitude = (L1 / rad) % 360 + (sigma_l) / 1000000;
       var latitude = (sigma_b) / 1000000;
       var distance = 385000.56 + sigma_r / 1000;
-      var nutation = Nutation(tt_date);
-      var obliquity = Obliquity(tt_date);
+      var nutation = Nutation(date);
+      var obliquity = Obliquity(date);
       var apparent_longitude = true_longitude + nutation;
       var longitude = apparent_longitude;
       return {
@@ -15695,6 +15681,16 @@
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   }
 
+  function cross(a, b) {
+    requireVector$1(a, 'cross: a');
+    requireVector$1(b, 'cross: b');
+    return Float64Array.of(
+      a[1] * b[2] - a[2] * b[1],
+      a[2] * b[0] - a[0] * b[2],
+      a[0] * b[1] - a[1] * b[0]
+    );
+  }
+
   function norm(a) {
     requireVector$1(a, 'norm: vector');
     return Math.hypot(a[0], a[1], a[2]);
@@ -15732,8 +15728,17 @@
     return matrixVector(rotationZ(angle), vector);
   }
 
+  const TWO_PI = 2 * Math.PI;
+
+  function normalizeAngle(angle) {
+    if (!Number.isFinite(angle)) throw new TypeError('normalizeAngle: angle must be finite');
+    const result = angle % TWO_PI;
+    return result < 0 ? result + TWO_PI : result;
+  }
+
   const DEFAULT_MAX_ITERATIONS = 100;
   const DEFAULT_TOLERANCE = 1e-12;
+  const SINGULAR_TOLERANCE = 1e-10;
 
   function requireFinite$1(value, label) {
     if (!Number.isFinite(value)) throw new TypeError(`${label} must be finite`);
@@ -15942,6 +15947,70 @@
     return { r, v };
   }
 
+  function orientedAngle(from, to, normal) {
+    const fromMagnitude = norm(from);
+    const toMagnitude = norm(to);
+    const normalMagnitude = norm(normal);
+    const cosine = dot(from, to) / (fromMagnitude * toMagnitude);
+    const sine = dot(cross(from, to), normal) / (fromMagnitude * toMagnitude * normalMagnitude);
+    return normalizeAngle(Math.atan2(sine, cosine));
+  }
+
+  function stateToElements(state, mu) {
+    if (!state || typeof state !== 'object') throw new TypeError('stateToElements: state is required');
+    const r = requireVector(state.r, 'stateToElements: r');
+    const v = requireVector(state.v, 'stateToElements: v');
+    requirePositive(mu, 'stateToElements: mu');
+    const radius = norm(r);
+    if (radius === 0) throw new RangeError('stateToElements: position must not be zero');
+    const h = cross(r, v);
+    const hMagnitude = norm(h);
+    if (hMagnitude <= Number.EPSILON * radius * Math.max(1, norm(v))) {
+      throw new RangeError('stateToElements: radial trajectories have undefined classical elements');
+    }
+    const node = Float64Array.of(-h[1], h[0], 0);
+    const nodeMagnitude = norm(node);
+    const eccentricityVector = add(scale(cross(v, h), 1 / mu), scale(r, -1 / radius));
+    const eccentricity = norm(eccentricityVector);
+    const energy = dot(v, v) / 2 - mu / radius;
+    const inclination = Math.atan2(Math.hypot(h[0], h[1]), h[2]);
+    const circular = eccentricity < SINGULAR_TOLERANCE;
+    const equatorial = nodeMagnitude < SINGULAR_TOLERANCE * hMagnitude;
+
+    const raan = equatorial ? 0 : normalizeAngle(Math.atan2(node[1], node[0]));
+    let argumentOfPeriapsis = 0;
+    let trueAnomaly;
+    if (!circular && !equatorial) {
+      argumentOfPeriapsis = orientedAngle(node, eccentricityVector, h);
+      trueAnomaly = orientedAngle(eccentricityVector, r, h);
+    } else if (!circular) {
+      argumentOfPeriapsis = normalizeAngle(
+        Math.atan2(eccentricityVector[1], eccentricityVector[0]) * Math.sign(h[2] || 1)
+      );
+      trueAnomaly = orientedAngle(eccentricityVector, r, h);
+    } else if (!equatorial) {
+      trueAnomaly = orientedAngle(node, r, h);
+    } else {
+      trueAnomaly = normalizeAngle(Math.atan2(r[1], r[0]) * Math.sign(h[2] || 1));
+    }
+
+    const energyScale = mu / radius;
+    const parabolic = Math.abs(energy) <= SINGULAR_TOLERANCE * energyScale;
+    const semiMajorAxis = parabolic ? Infinity : -mu / (2 * energy);
+    return {
+      semiMajorAxis,
+      semiLatusRectum: hMagnitude ** 2 / mu,
+      eccentricity,
+      inclination,
+      raan,
+      argumentOfPeriapsis,
+      trueAnomaly,
+      period: !parabolic && semiMajorAxis > 0
+        ? TWO_PI * Math.sqrt(semiMajorAxis ** 3 / mu)
+        : null
+    };
+  }
+
   function elementsToState(elements, mu) {
     if (!elements || typeof elements !== 'object') throw new TypeError('elementsToState: elements are required');
     requirePositive(mu, 'elementsToState: mu');
@@ -16000,33 +16069,44 @@
   const DEG$1 = Math.PI / 180;
 
   function finite(value) {
-    return value !== null && value !== undefined && Number.isFinite(Number(value));
+    return value != null && (typeof value !== 'string' || value.trim() !== '') && Number.isFinite(Number(value));
   }
 
-  function solveEllipticAnomaly(meanAnomaly, eccentricity) {
-    let anomaly = eccentricity < 0.8 ? meanAnomaly : Math.PI;
-    for (let iteration = 0; iteration < 50; iteration++) {
-      const delta = (anomaly - eccentricity * Math.sin(anomaly) - meanAnomaly)
-        / (1 - eccentricity * Math.cos(anomaly));
-      anomaly -= delta;
-      if (Math.abs(delta) < 1e-14) return anomaly;
+  // Stable versions of E - e sin(E) and e sinh(H) - H near e=1.
+  function conicMean(anomaly, e) {
+    const z = (e < 1 ? 1 : -1) * anomaly ** 2;
+    return Math.abs(1 - e) * anomaly + e * anomaly ** 3 * stumpffS(z);
+  }
+
+  function trueAnomalyAtEpoch(elements, e, motion) {
+    let degrees = Number(elements.mean_anomaly) % 360;
+    if (degrees > 180) degrees -= 360;
+    if (degrees < -180) degrees += 360;
+    let mean = degrees * DEG$1;
+    // Cartesian also supplies the periapsis time. Near a parabola a tiny
+    // negative M can round to 360°. Recover lost bits only if both phases
+    // agree to the rounding precision of a full turn.
+    if (finite(elements.time_of_periapsis)) {
+      const fromTime = (elements.epoch - elements.time_of_periapsis) * motion;
+      if (Math.abs(fromTime - mean) <= 2 * Number.EPSILON * Math.PI) mean = fromTime;
+    }
+    if (mean === 0) return 0;
+    let E = e < 0.8 ? mean : Math.sign(mean) * Math.PI;
+    for (let iteration = 0; iteration < 64; iteration++) {
+      const derivative = 1 - e + 2 * e * Math.sin(E / 2) ** 2;
+      const delta = (conicMean(E, e) - mean) / derivative;
+      E -= delta;
+      if (Math.abs(delta) <= 1e-14 * Math.abs(E)) {
+        return 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(E / 2),
+          Math.sqrt(1 - e) * Math.cos(E / 2));
+      }
     }
     throw new RangeError('Orb.Kepler: mean-anomaly conversion did not converge');
   }
 
-  function trueAnomalyAtEpoch(elements, eccentricity) {
-    if (!(eccentricity < 1 && finite(elements.mean_anomaly) && finite(elements.epoch))) return 0;
-    const meanAnomaly = ((Number(elements.mean_anomaly) % 360) + 360) % 360 * DEG$1;
-    const eccentricAnomaly = solveEllipticAnomaly(meanAnomaly, eccentricity);
-    return Math.atan2(
-      Math.sqrt(1 - eccentricity ** 2) * Math.sin(eccentricAnomaly),
-      Math.cos(eccentricAnomaly) - eccentricity
-    );
-  }
-
   function legacyOrbitalPlane(elements, targetJd, gmAuDay) {
-    const eccentricity = Number(elements.eccentricity);
-    if (!Number.isFinite(eccentricity) || eccentricity < 0) {
+    const e = Number(elements.eccentricity);
+    if (!Number.isFinite(e) || e < 0) {
       throw new RangeError('Orb.Kepler: eccentricity must be a finite non-negative number');
     }
     const periapsisDistance = finite(elements.periapsis_distance)
@@ -16034,42 +16114,36 @@
       : finite(elements.perihelion_distance)
         ? Number(elements.perihelion_distance)
         : null;
-    let semiLatusRectumAu;
-    if (eccentricity < 1) {
-      const semiMajorAxis = finite(elements.semi_major_axis)
-        ? Number(elements.semi_major_axis)
-        : periapsisDistance / (1 - eccentricity);
-      semiLatusRectumAu = semiMajorAxis * (1 - eccentricity ** 2);
-    } else if (eccentricity === 1) {
-      semiLatusRectumAu = 2 * periapsisDistance;
+    const a = finite(elements.semi_major_axis) ? Number(elements.semi_major_axis) : null;
+    let q = periapsisDistance;
+    if (e < 1 && a !== null) q = a * (1 - e);
+    if (e > 1 && a !== null && q === null) q = Math.abs(a) * (e - 1);
+    if (!(q > 0) || !Number.isFinite(q)) {
+      throw new RangeError('Orb.Kepler: a positive periapsis distance or valid semi-major axis is required');
+    }
+    const semiLatusRectumAu = q * (1 + e);
+    let trueAnomaly = 0;
+    let elapsedDays;
+    // Preserve the precedence of explicit periapsis times for open orbits.
+    const hasPeriapsis = finite(elements.time_of_periapsis);
+    if ((e < 1 || !hasPeriapsis) && finite(elements.epoch) && finite(elements.mean_anomaly)) {
+      elapsedDays = targetJd - Number(elements.epoch);
+      if (e < 1) {
+        trueAnomaly = trueAnomalyAtEpoch(elements, e, meanMotion(e, q, gmAuDay));
+      } else {
+        // Open conics have no period. Convert signed M to elapsed days
+        // since periapsis and propagate from there with the universal solver.
+        elapsedDays += Number(elements.mean_anomaly) * DEG$1 / meanMotion(e, q, gmAuDay);
+      }
+    } else if (hasPeriapsis) {
+      elapsedDays = targetJd - Number(elements.time_of_periapsis);
     } else {
-      const semiMajorAxisMagnitude = finite(elements.semi_major_axis) && Number(elements.semi_major_axis) > 0
-        ? Number(elements.semi_major_axis)
-        : periapsisDistance / (eccentricity - 1);
-      semiLatusRectumAu = semiMajorAxisMagnitude * (eccentricity ** 2 - 1);
+      throw new RangeError('Orb.Kepler: specify time_of_periapsis or both epoch and mean_anomaly');
     }
-    if (!Number.isFinite(semiLatusRectumAu) || semiLatusRectumAu <= 0) {
-      throw new RangeError('Orb.Kepler: a positive semi-major axis or periapsis distance is required');
-    }
-
-    // An epoch/mean-anomaly pair and a periapsis-time/zero-anomaly pair are
-    // alternative representations of the same phase.  Orb.Cartesian returns
-    // both, so never combine time_of_periapsis with mean_anomaly.
-    const hasEpochMeanAnomaly = eccentricity < 1
-      && finite(elements.epoch)
-      && finite(elements.mean_anomaly);
-    const epochJd = hasEpochMeanAnomaly
-      ? Number(elements.epoch)
-      : finite(elements.time_of_periapsis)
-        ? Number(elements.time_of_periapsis)
-        : finite(elements.epoch)
-          ? Number(elements.epoch)
-          : Number(targetJd);
-    const trueAnomaly = trueAnomalyAtEpoch(elements, eccentricity);
     const mu = Number(gmAuDay) * AU_KM ** 3 / SECONDS_PER_DAY ** 2;
     if (!Number.isFinite(mu) || mu <= 0) throw new RangeError('Orb.Kepler: gm must be positive and finite');
     const initial = elementsToState({
-      eccentricity,
+      eccentricity: e,
       semiLatusRectum: semiLatusRectumAu * AU_KM,
       inclination: 0,
       raan: 0,
@@ -16079,7 +16153,7 @@
     const propagated = propagateKepler(
       initial.r,
       initial.v,
-      (Number(targetJd) - epochJd) * SECONDS_PER_DAY,
+      elapsedDays * SECONDS_PER_DAY,
       mu
     );
     return {
@@ -16088,6 +16162,51 @@
       y: propagated.r[1] / AU_KM,
       xdot: propagated.v[0] / AU_KM * SECONDS_PER_DAY,
       ydot: propagated.v[1] / AU_KM * SECONDS_PER_DAY
+    };
+  }
+
+  // Radians per day, using Barker's M = D + D³/3 for a parabola.
+  function meanMotion(e, q, gm) {
+    if (e === 1) return Math.sqrt(gm / (2 * q ** 3));
+    return Math.sqrt(gm * (Math.abs(1 - e) / q) ** 3);
+  }
+
+  function legacyElements(cartesian, epoch, gm) {
+    // stateToElements is unit homogeneous. Keep au, days and au³/day² together.
+    const r = [cartesian.x, cartesian.y, cartesian.z].map(Number);
+    const v = [cartesian.xdot, cartesian.ydot, cartesian.zdot].map(Number);
+    const elements = stateToElements({ r, v }, gm);
+    const { semiLatusRectum: p, trueAnomaly: nu } = elements;
+    // Do not recover q as a*(1-e) at zero orbital energy.
+    const e = elements.semiMajorAxis === Infinity ? 1 : elements.eccentricity;
+    const q = p / (1 + e);
+    const n = meanMotion(e, q, gm);
+    const radialDot = r[0] * v[0] + r[1] * v[1] + r[2] * v[2];
+    let mean;
+    if (e === 1) {
+      const D = radialDot / Math.sqrt(gm * p);
+      mean = D + D ** 3 / 3;
+    } else if (e > 1) {
+      const H = Math.asinh(radialDot / (e * Math.sqrt(gm * q / (e - 1))));
+      mean = conicMean(H, e);
+    } else {
+      const signedNu = nu > Math.PI ? nu - 2 * Math.PI : nu;
+      const E = 2 * Math.atan2(Math.sqrt(1 - e) * Math.sin(signedNu / 2),
+        Math.sqrt(1 + e) * Math.cos(signedNu / 2));
+      mean = conicMean(E, e);
+    }
+    return {
+      epoch,
+      semi_major_axis: q / (1 - e),
+      eccentricity: e,
+      inclination: elements.inclination / DEG$1,
+      longitude_of_ascending_node: elements.raan / DEG$1,
+      true_anomaly: nu / DEG$1,
+      mean_anomaly: (e < 1 && mean < 0 ? mean + 2 * Math.PI : mean) / DEG$1,
+      mean_motion: n / DEG$1,
+      time_of_periapsis: epoch - mean / n,
+      argument_of_periapsis: elements.argumentOfPeriapsis / DEG$1,
+      periapsis_distance: q
     };
   }
 
@@ -16114,27 +16233,23 @@
         var epoch = orbital_elements.epoch;
       }
       this.epoch = epoch;
-      if (orbital_elements.perihelion_distance) {
-        orbital_elements.periapsis_distance = orbital_elements.perihelion_distance;
-      }
     }
 
     EllipticalOrbit = (time) => {
-      return legacyOrbitalPlane(this.orbital_elements, time.jd(), this.gm);
+      return legacyOrbitalPlane(this.orbital_elements, time.jd_tt(), this.gm);
     }
 
     HyperbolicOrbit = (time) => {
-      return legacyOrbitalPlane(this.orbital_elements, time.jd(), this.gm);
+      return legacyOrbitalPlane(this.orbital_elements, time.jd_tt(), this.gm);
     }
 
     ParabolicOrbit = (time) => {
-      return legacyOrbitalPlane(this.orbital_elements, time.jd(), this.gm);
+      return legacyOrbitalPlane(this.orbital_elements, time.jd_tt(), this.gm);
     }
 
     EclipticRectangular = (orbital_plane, date) => {
       var rad = Constant.RAD;
       var orbital_elements = this.orbital_elements;
-      new Time(date);
       var lan = Number(orbital_elements.longitude_of_ascending_node) * rad;
       var ap = Number(orbital_elements.argument_of_periapsis) * rad;
       var inc = Number(orbital_elements.inclination) * rad;
@@ -16166,9 +16281,10 @@
         return this.EllipticalOrbit(time);
       } else if (eccentricity > 1.0) {
         return this.HyperbolicOrbit(time);
-      } else if (eccentricity == 1.0) {
+      } else if (eccentricity === 1.0) {
         return this.ParabolicOrbit(time);
       }
+      throw new RangeError("Orb.Kepler: eccentricity must be finite");
     }
 
     radec = (date) => {
@@ -16217,103 +16333,10 @@
   }
   class Cartesian {
     constructor(cartesian){
-      Constant.RAD;
-      if (cartesian.gm) {
-        var gm = cartesian.gm;
-      } else {
-        var gm = 2.9591220828559093 * Math.pow(10, -4);
-      }
-      if (cartesian.epoch) {
-        var epoch = cartesian.epoch;
-      } else if (cartesian.date) {
-        var time = new Time(cartesian.date);
-        var epoch = time.jd();
-      } else {
-        var date = new Date();
-        var time = new Time(date);
-        var epoch = time.jd();
-      }
-      var vector = [cartesian.x, cartesian.y, cartesian.z];
-      var vectordot = [cartesian.xdot, cartesian.ydot, cartesian.zdot];
-
-      function normalize(v) {
-        return Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
-      }
-
-      function cross(v1, v2) {
-        var c = [];
-        c[0] = v1[1] * v2[2] - v1[2] * v2[1];
-        c[1] = v1[2] * v2[0] - v1[0] * v2[2];
-        c[2] = v1[0] * v2[1] - v1[1] * v2[0];
-        return [c[0], c[1], c[2]]
-      }
-
-      function dot(v1, v2) {
-        return v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2]
-      }
-
-      function clampUnit(value) {
-        return Math.max(-1, Math.min(1, value))
-      }
-
-      var radius = normalize(vector);
-      var velocity = normalize(vectordot);
-
-      var energy = Math.abs((velocity * velocity) / 2) - (gm / radius);
-      var semi_major_axis = -gm / (2 * energy);
-      var cv = cross(vector, vectordot);
-      var normcv = normalize(cv);
-      var eccentricity = Math.sqrt(1 - ((normcv * normcv) / (semi_major_axis * gm)));
-      var normcvxy = Math.sqrt(cv[0] * cv[0] + cv[1] * cv[1]);
-      var inclination = Math.atan2(normcvxy, cv[2]);
-      var vz = [0, 0, 1];
-      var tc = cross(vz, cv);
-      var omega = Math.atan2(tc[1], tc[0]);
-      var dotrv = dot(vector, vectordot);
-      if (dotrv < 0) {
-        var p = Math.abs(semi_major_axis * (1 - eccentricity * eccentricity));
-        //var p = semi_major_axis * (1 - eccentricity*eccentricity)
-        var true_anomaly = Math.atan2(Math.sqrt(p / gm) * dotrv, p - radius);
-      } else {
-        var true_anomaly = Math.acos(clampUnit(
-          (semi_major_axis * (1 - eccentricity * eccentricity) - radius) / (eccentricity * radius)
-        ));
-      }
-      var argument_of_latitude = Math.atan2(vector[2] / Math.sin(inclination), vector[0] * Math.cos(omega) + vector[1] * Math.sin(omega));
-      var argument_of_periapsis = argument_of_latitude - true_anomaly;
-
-      if (eccentricity > 1.0) {
-        var eccentric_anomaly = 2 * Math.atanh(Math.sqrt((eccentricity - 1) / (eccentricity + 1)) * Math.tan(true_anomaly / 2));
-        var mean_motion = Math.sqrt(gm / -(semi_major_axis * semi_major_axis * semi_major_axis));
-        var mean_anomaly = eccentricity * Math.sinh(eccentric_anomaly) - eccentric_anomaly;
-      } else {
-        var eccentric_anomaly = 2 * Math.atan(Math.sqrt((1 - eccentricity) / (1 + eccentricity)) * Math.tan(true_anomaly / 2));
-        var mean_motion = Math.sqrt(gm / (semi_major_axis * semi_major_axis * semi_major_axis));
-        var mean_anomaly = eccentric_anomaly - eccentricity * Math.sin(eccentric_anomaly);
-      }
-
-      var time_of_periapsis = epoch - (mean_anomaly / mean_motion);
-      var periapsis_distance = (1 - eccentricity) * semi_major_axis;
-      function to_deg(num) {
-        var rad = Math.PI / 180;
-        var deg = num / rad;
-        if (deg < 0) { deg = deg + 360; }
-        if (deg > 360) { deg = deg % 360; }
-        return deg
-      }
-      return {
-        epoch: epoch,
-        semi_major_axis: semi_major_axis,
-        eccentricity: eccentricity,
-        inclination: to_deg(inclination),
-        longitude_of_ascending_node: to_deg(omega),
-        true_anomaly: to_deg(true_anomaly),
-        mean_anomaly: to_deg(mean_anomaly),
-        mean_motion: to_deg(mean_motion),
-        time_of_periapsis: time_of_periapsis,
-        argument_of_periapsis: to_deg(argument_of_periapsis),
-        periapsis_distance: periapsis_distance
-      }
+      const epoch = hasFiniteOrbitalValue(cartesian.epoch)
+        ? Number(cartesian.epoch)
+        : new Time(cartesian.date ?? new Date()).jd_tt();
+      return legacyElements(cartesian, epoch, Number(cartesian.gm ?? Constant.GM));
     }
   }
 
@@ -18074,7 +18097,7 @@
       var now_sec = Date.UTC(time.year, time.month - 1, time.day, time.hours, time.minutes, time.seconds, time.milliseconds);
       var tsince = (now_sec - this.ParseEpoch().getTime()) / (60 * 1000);
       var result = sgp4(this.sgp4, tsince);
-      if (result == null) {
+      if (result == null || this.sgp4.error !== 0) {
         throw new Error("SGP4 propagation failed (error " + this.sgp4.error + "): " + this.sgp4.error_message);
       }
       return result;
@@ -18229,17 +18252,17 @@
     );
   };
 
-  const distanceUnit = (target, required = false) => {
-    const keywords = target && target.unit_keywords;
-    if (typeof keywords === 'string') {
-      if (/km/i.test(keywords)) return 'km';
-      if (/au/i.test(keywords)) return 'au';
+  const distanceUnit = (target, kind = 'rectangular') => {
+    const keywords = target.unit_keywords;
+    if (typeof keywords !== 'string' || !keywords.trim()) {
+      throw new TypeError(`Observation: ${kind} target unit_keywords must identify km or au`);
     }
-    if (!required) return undefined;
-    if (keywords == undefined || keywords === '') {
-      throw new TypeError('Observation: rectangular target unit_keywords must identify km or au');
-    }
-    throw new RangeError(`Observation: unsupported rectangular unit_keywords '${keywords}'`);
+    // Ignore angular labels when checking distance. A velocity cannot stand in for it.
+    const units = keywords.trim().toLowerCase().split(/\s+/)
+      .filter(token => !/^(degrees?|hours?)$/.test(token)).join(' ');
+    if (units === 'km' || units === 'km km/s') return 'km';
+    if (units === 'au' || units === 'au au/d' || units === 'au au/day') return 'au';
+    throw new RangeError(`Observation: unsupported ${kind} unit_keywords '${keywords}'`);
   };
 
   class Observer {
@@ -18325,7 +18348,7 @@
     RectToHorizontal = (time,rect) => {
       const coordinates = rectangularCoordinates(rect);
       const kind = coordinateKind(rect);
-      const inputUnit = distanceUnit(rect, true);
+      const inputUnit = distanceUnit(rect);
       if (kind === 'ecliptic') {
         throw new RangeError(
           'Observation.RectToHorizontal: ecliptic coordinates must be converted to equatorial coordinates first'
@@ -18346,7 +18369,6 @@
           unit_keywords: 'km'
         };
       }
-      const distance_unit = ' km';
       const rad = Constant.RAD;
       const observer = this.observer;
       const lat = finiteNumber(observer.latitude, 'observer latitude');
@@ -18379,7 +18401,7 @@
       "distance": range,
       "atmospheric_refraction":atmospheric_refraction,
       "coordinate_keywords":"horizontal spherical",
-      "unit_keywords": "degree" + distance_unit
+      "unit_keywords": "degree km"
      }
     }
 
@@ -18391,38 +18413,28 @@
         );
       }
       const time = new Time(date);
-      let horizontal,radec,distance_unit;
+      let horizontal;
 
       // When the target's distance and its unit are known, go through the
       // rectangular path so the observer's geocentric position is subtracted:
       // this applies diurnal parallax (up to ~1 degree for the Moon). Targets
-      // without a usable distance keep the purely angular conversion.
+      // without a distance keep the purely angular conversion.
       const HorizontalFromRadec = (radec_obj) => {
         if (!radec_obj || typeof radec_obj !== 'object'
           || radec_obj.ra == undefined || radec_obj.dec == undefined) {
           throw new TypeError('Observation: radec target must contain both ra and dec');
         }
-        const unit = distanceUnit(radec_obj);
-        if (radec_obj.distance != undefined && unit != undefined) {
-          return this.RectToHorizontal(time, RadecToXYZ({
-            ...radec_obj,
-            unit_keywords: unit
-          }))
-        }
-        return this.RadecToHorizontal(time, radec_obj)
-      };
-      const DistanceUnitFromRadec = (h, radec_obj) => {
-        if (h.unit_keywords != undefined) {
-          const unit = distanceUnit(h);
-          return unit == undefined ? '' : ' ' + unit;
-        }
-        const unit = distanceUnit(radec_obj);
-        return unit == undefined ? '' : ' ' + unit;
+        if (radec_obj.distance == undefined) return this.RadecToHorizontal(time, radec_obj);
+        const unit = distanceUnit(radec_obj, 'RA/Dec');
+        return this.RectToHorizontal(time, RadecToXYZ({
+          ...radec_obj,
+          unit_keywords: unit
+        }));
       };
       const HorizontalFromRect = (rect_obj) => {
         rectangularCoordinates(rect_obj);
         const kind = coordinateKind(rect_obj);
-        distanceUnit(rect_obj, true);
+        distanceUnit(rect_obj);
         let converted = rect_obj;
         if(kind === 'ecliptic'){
           const targetDate = rect_obj.date != undefined ? rect_obj.date : date;
@@ -18437,18 +18449,13 @@
       const hasAllXyz = target.x != undefined && target.y != undefined && target.z != undefined;
       if(hasRa && hasDec){
         horizontal = HorizontalFromRadec(target);
-        distance_unit = DistanceUnitFromRadec(horizontal, target);
       }else if(hasAllXyz){
         horizontal = HorizontalFromRect(target);
-        distance_unit = ' ' + distanceUnit(horizontal, true);
       }else if(typeof target.radec === 'function'){
-        radec = target.radec(date);
-        horizontal = HorizontalFromRadec(radec);
-        distance_unit = DistanceUnitFromRadec(horizontal, radec);
+        horizontal = HorizontalFromRadec(target.radec(date));
       }else if(typeof target.xyz === 'function'){
         const rect = target.xyz(date);
         horizontal = HorizontalFromRect(rect);
-        distance_unit = ' ' + distanceUnit(horizontal, true);
       }else if(hasRa || hasDec){
         throw new TypeError('Observation: radec target must contain both ra and dec');
       }else if(hasAnyXyz){
@@ -18468,7 +18475,7 @@
         "atmospheric_refraction":horizontal.atmospheric_refraction,
         "date":date,
         "coordinate_keywords":"horizontal spherical",
-        "unit_keywords": "degree" + distance_unit
+        "unit_keywords": horizontal.unit_keywords ?? "degree"
       }
     }
   }
@@ -18618,6 +18625,15 @@
       },
       works: function (environment) {
         return environment.Math.cosh(0) === 1;
+      }
+    },
+    {
+      name: 'Math.asinh',
+      available: function (environment) {
+        return environment.Math && typeof environment.Math.asinh === 'function';
+      },
+      works: function (environment) {
+        return environment.Math.asinh(0) === 0;
       }
     },
     {

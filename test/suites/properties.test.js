@@ -200,7 +200,7 @@ test('property: spherical and plane conversion chains preserve origin and unit m
 
 test('property: built-in geocentric outputs survive composed coordinate conversions', () => {
   const date = new Date('2026-07-18T12:00:00Z');
-  const epoch = new Orb.Time(date).jd();
+  const epoch = new Orb.Time(date).jd_tt();
   const kepler = new Orb.Kepler({
     eccentricity: 0.1,
     periapsis_distance: 1,
@@ -310,7 +310,7 @@ test('property: precession preserves distance-unit and origin metadata', () => {
 
 test('property: Kepler energy and angular momentum are conserved for all conics', () => {
   const epochDate = new Date('2026-07-18T00:00:00Z');
-  const epoch = new Orb.Time(epochDate).jd();
+  const epoch = new Orb.Time(epochDate).jd_tt();
   const common = {
     inclination: 31,
     argument_of_periapsis: 47,
@@ -337,7 +337,7 @@ test('property: Kepler energy and angular momentum are conserved for all conics'
 
 test('property: periapsis-centered Kepler propagation is time symmetric', () => {
   const epochDate = new Date('2026-07-18T00:00:00Z');
-  const epoch = new Orb.Time(epochDate).jd();
+  const epoch = new Orb.Time(epochDate).jd_tt();
   const common = {
     inclination: 31,
     argument_of_periapsis: 47,

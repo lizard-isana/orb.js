@@ -153,6 +153,15 @@
       }
     },
     {
+      name: 'Math.asinh',
+      available: function (environment) {
+        return environment.Math && typeof environment.Math.asinh === 'function';
+      },
+      works: function (environment) {
+        return environment.Math.asinh(0) === 0;
+      }
+    },
+    {
       name: 'Math.atanh',
       available: function (environment) {
         return environment.Math && typeof environment.Math.atanh === 'function';
