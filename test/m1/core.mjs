@@ -2,6 +2,7 @@ import assert from 'assert';
 import fs from 'fs';
 
 import { AstroInstant, deltaT, ttMinusUtc } from '../../src/time/index.js';
+import { Time } from '../../src/orb-time.js';
 import * as Frames from '../../src/frames/index.js';
 import * as Geodesy from '../../src/geodesy/index.js';
 import * as Vocab from '../../src/vocab/index.js';
@@ -84,6 +85,28 @@ test('time scale helpers retain the legacy leap-second and Delta-T policy', () =
   assert.strictEqual(ttMinusUtc(Date.UTC(1990, 5, 1)), 57.184);
   assert.strictEqual(ttMinusUtc(Date.UTC(1972, 0, 1)), 42.184);
   close(deltaT(2026, 7), 75.4, 0.1, 'Delta T');
+});
+
+test('both time APIs switch offsets at UTC midnight and keep their historical fallbacks', () => {
+  const beforeTable = Date.UTC(1972, 0, 1) - 1;
+  const legacy = new Time(new Date(beforeTable));
+  assert.strictEqual(legacy.tt_minus_utc(), legacy.delta_t());
+  assert.strictEqual(ttMinusUtc(beforeTable), deltaT(1971, 12));
+  for (const [start, offset] of [
+    [Date.UTC(1972, 0, 1), 10],
+    [Date.UTC(1972, 6, 1), 11],
+    [Date.UTC(1999, 0, 1), 32],
+    [Date.UTC(2015, 6, 1), 36],
+    [Date.UTC(2017, 0, 1), 37]
+  ]) {
+    for (const dt of [-1, 0, 1]) {
+      if (start + dt === beforeTable) continue;
+      const expected = 32.184 + (dt < 0 ? offset - 1 : offset);
+      assert.strictEqual(ttMinusUtc(start + dt), expected);
+      assert.strictEqual(new Time(new Date(start + dt)).tt_minus_utc(), expected);
+    }
+  }
+  assert.throws(() => ttMinusUtc(NaN), TypeError);
 });
 
 test('GMST82 and GAST reproduce the Meeus sidereal-time example', () => {

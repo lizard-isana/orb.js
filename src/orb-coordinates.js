@@ -306,6 +306,19 @@ export const EquatorialToEcliptic = function (parameter) {
   }, equatorial)
 }
 
+const equatorialRectangular = (ecliptic, obliquity, date) => {
+  const equatorial = rotateEclipticToEquatorial({ ecliptic: ecliptic, obliquity: obliquity });
+  return copyCenterMetadata({
+    'x': equatorial.x,
+    'y': equatorial.y,
+    'z': equatorial.z,
+    'date': date,
+    "coordinate_keywords": "equatorial rectangular",
+    "center_keywords": ecliptic.center_keywords || "earth",
+    "unit_keywords": ecliptic.unit_keywords != undefined ? ecliptic.unit_keywords : ""
+  }, ecliptic)
+}
+
 export const EclipticToEquatorial = function (parameter) {
   // ecliptic rectangular(x,y,z) to equatorial rectangular(x,y,z)
   const date = parameter.date
@@ -315,46 +328,19 @@ export const EclipticToEquatorial = function (parameter) {
     ecliptic = EclipticJ2000ToDate(ecliptic, date);
   }
   const obliquity = Obliquity(parameter.date)
-  const equatorial = rotateEclipticToEquatorial({ ecliptic: ecliptic, obliquity: obliquity });
-  return copyCenterMetadata({
-    'x': equatorial.x,
-    'y': equatorial.y,
-    'z': equatorial.z,
-    'date': date,
-    "coordinate_keywords": "equatorial rectangular",
-    "center_keywords": ecliptic.center_keywords || "earth",
-    "unit_keywords": ecliptic.unit_keywords != undefined ? ecliptic.unit_keywords : ""
-  }, ecliptic)
+  return equatorialRectangular(ecliptic, obliquity, date);
 }
 
 export const EclipticToEquatorialJ2000 = function (parameter) {
   const date = parameter.date;
   const ecliptic = geocentricEcliptic(parameter);
   const obliquity = J2000_MEAN_OBLIQUITY;
-  const equatorial = rotateEclipticToEquatorial({ ecliptic: ecliptic, obliquity: obliquity });
-  return copyCenterMetadata({
-    'x': equatorial.x,
-    'y': equatorial.y,
-    'z': equatorial.z,
-    'date': date,
-    "coordinate_keywords": "equatorial rectangular",
-    "center_keywords": ecliptic.center_keywords || "earth",
-    "unit_keywords": ecliptic.unit_keywords != undefined ? ecliptic.unit_keywords : ""
-  }, ecliptic)
+  return equatorialRectangular(ecliptic, obliquity, date);
 }
 
 export const EclipticToEquatorialOfDate = function (parameter) {
   const date = parameter.date;
   const ecliptic = EclipticJ2000ToDate(geocentricEcliptic(parameter), date);
   const obliquity = Obliquity(date);
-  const rect = rotateEclipticToEquatorial({ ecliptic: ecliptic, obliquity: obliquity });
-  return copyCenterMetadata({
-    'x': rect.x,
-    'y': rect.y,
-    'z': rect.z,
-    'date': date,
-    "coordinate_keywords": "equatorial rectangular",
-    "center_keywords": ecliptic.center_keywords || "earth",
-    "unit_keywords": ecliptic.unit_keywords != undefined ? ecliptic.unit_keywords : ""
-  }, ecliptic)
+  return equatorialRectangular(ecliptic, obliquity, date);
 }
