@@ -381,6 +381,12 @@ declares 1900–2100 validity, and carries an approximately one-arcsecond source
 accuracy statement. It is optional and does not replace the root API's legacy
 Earth/Sun models.
 
+Specify latitude and longitude in radians and WGS-84 ellipsoidal `height` in km.
+
+From the repository root, run `node supplement/sky-and-iss.mjs` to compare
+a star direction and a satellite position relative to the observer in the
+same east, north, up (ENU) frame.
+
 ```js
 import { AstroInstant } from '@lizard-isana/orb/time';
 import { createObserver } from '@lizard-isana/orb/observer';

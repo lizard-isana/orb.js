@@ -34,6 +34,20 @@ Project both endpoints before drawing. Handle the horizon
 and the 24h wrap in your projection. For angular conversions use
 `star.ra * HOUR` and `star.dec * DEG` from `@lizard-isana/orb/frames`.
 
+## Place Rigel and the ISS in one sky
+
+Run `node supplement/sky-and-iss.mjs` from the project root. The example uses
+the short catalogue and a fixed historical TLE. It needs no network access.
+At 2020-01-14 11:16:02.750 UTC in Tokyo the geometric separation is about
+**0.163928°**. This is a model result. The example omits proper motion and
+refraction and does not check sunlight, Earth shadow or optical visibility.
+
+Rotate a star direction without translating it. For the ISS, let `transform`
+subtract the observer's position before normalizing. Use the same relative
+vector for antenna azimuth and elevation. Both scene directions use X east,
+Y up and Z north. For animation, rebuild the shared star rotation and evaluate
+the satellite at each sample time.
+
 ## Choose a catalogue
 
 Every catalogue includes all 669 stars used by the 88 constellation figures.

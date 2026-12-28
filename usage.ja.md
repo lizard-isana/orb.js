@@ -362,6 +362,11 @@ const next = propagateKepler(
 1900〜2100 年の有効範囲と約1秒角の出典精度を保持します。任意のモデルであり、ルート
 API の従来 Earth/Sun モデルを置き換えません。
 
+緯度・経度はラジアン、WGS-84 楕円体からの高さは `height` に km で指定します。
+
+リポジトリ直下で `node supplement/sky-and-iss.mjs` を実行すると、リゲルと ISS を例に、
+恒星の方向と観測地点から衛星への相対位置を同じ東・北・上（ENU）座標系で比較します。
+
 ```js
 import { AstroInstant } from '@lizard-isana/orb/time';
 import { createObserver } from '@lizard-isana/orb/observer';
