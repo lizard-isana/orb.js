@@ -96,6 +96,12 @@ The structured API uses:
 The two surfaces can be mixed through the adapters exported by `/frames`.
 Structured APIs do not silently change the defaults of compatible classes.
 
+### Choosing a solar model
+
+- Use `new Orb.Sun().radec(date)` for geocentric RA in hours, declination in degrees and distance in au.
+- Use `sunEpv00.state(instant)` for geocentric position in km and velocity in km/s. EPV00 covers 1900–2100.
+- Use `site.observe(sunEpv00, instant)` for local azimuth and elevation in radians. The default direction is geometric. Set `lightTime` and `aberration` to `true` to include light time and annual aberration. Refraction is a separate option.
+
 ## Compatible package-root API
 
 ### Sun, Moon, and planets
@@ -126,6 +132,8 @@ in degrees, and `Luna.phase(date)` returns days since the most recent computed
 new moon at or before the requested time.
 
 ### Optional planet corrections
+
+Starting in 3.2.1, a planet reads correction and table settings at construction. Changing the supplied options later leaves that planet unchanged. Create a new instance to use different settings.
 
 Mercury, Venus, Mars, Jupiter, Saturn, Uranus and Neptune accept two
 independent boolean options. Both default to `false`.
@@ -556,6 +564,53 @@ For a planetary overview, choose a series that fits your display scale.
 For a close flyby, use spacecraft and target ephemerides from the mission
 or [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) with matching epochs,
 centers, frames, time scales and correction settings.
+
+## Direction accuracy and sample dates
+
+Each error is the angular separation from JPL Horizons DE441 in arcseconds.
+RMS is the root mean square of those errors. Max is the largest observed
+error. Dates delimit the samples. No bound is guaranteed between samples.
+
+### Geometric geocentric directions
+
+Both Earth and the target use compact VSOP87A. Positions are subtracted at
+the same TDB epoch in the J2000 ecliptic frame, without light time or annual
+aberration. The interval 1500–2500 was used for coefficient selection.
+
+| Body | Sample dates | Samples | RMS (″) | Max (″) |
+|---|---|---:|---:|---:|
+| Mercury | 1990-01-17 – 2040-01-17 | 201 | 0.083 | 0.097 |
+| Mars | 2000-01-01 – 2026-12-01 | 324 | 0.097 | 0.205 |
+| Jupiter | 1990-01-17 – 2040-01-17 | 201 | 0.267 | 0.383 |
+
+### Apparent geocentric directions
+
+For each compact VSOP87A planet, `geocentricState` uses EPV00 for Earth with
+light time and annual aberration enabled here. Samples are 30 months apart
+at 12:00 UTC, in the equatorial frame of date.
+
+| Body | Sample dates | Samples | RMS (″) | Max (″) |
+|---|---|---:|---:|---:|
+| Mercury | 2000-01-01 – 2030-01-01 | 13 | 0.061 | 0.105 |
+| Venus | 2000-01-01 – 2030-01-01 | 13 | 0.092 | 0.158 |
+| Mars | 2000-01-01 – 2030-01-01 | 13 | 0.135 | 0.247 |
+| Jupiter | 2000-01-01 – 2030-01-01 | 13 | 0.315 | 0.413 |
+| Saturn | 2000-01-01 – 2030-01-01 | 13 | 0.292 | 0.434 |
+| Uranus | 2000-01-01 – 2030-01-01 | 13 | 0.666 | 1.263 |
+| Neptune | 2000-01-01 – 2030-01-01 | 13 | 1.229 | 1.606 |
+
+### Local directions from azimuth and elevation in Tokyo
+
+The site is 35.658° N, 139.741° E, 25 m above the ellipsoid. Samples run
+from 00:00 to 00:00 UTC at six-hour intervals. The observer uses `sunEpv00`
+and `adaptLegacyMoon(new Orb.Luna())` with light time and annual aberration
+enabled and refraction off. This one day cannot establish accuracy at other
+sites or seasons.
+
+| Body | Sample dates | Samples | RMS (″) | Max (″) |
+|---|---|---:|---:|---:|
+| Sun | 2026-07-18 – 2026-07-19 | 5 | 0.199 | 0.215 |
+| Moon | 2026-07-18 – 2026-07-19 | 5 | 7.982 | 8.403 |
 
 ## Models, accuracy, and omitted effects
 

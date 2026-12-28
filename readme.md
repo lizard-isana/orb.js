@@ -40,6 +40,23 @@ npm install @lizard-isana/orb
 See [Usage](usage.en.md) or [使い方](usage.ja.md) for runnable examples,
 units, limitations and migration from 3.1.3.
 
+## Direction accuracy
+
+Geometric directions from Earth's center, using compact VSOP87A for Earth
+and each planet. The errors below are angular separations from JPL Horizons
+DE441 in the J2000 ecliptic frame at the sampled TDB epochs.
+
+| Body | Sample dates | Samples | RMS (″) | Max (″) |
+|---|---|---:|---:|---:|
+| Mercury | 1990-01-17 – 2040-01-17 | 201 | 0.083 | 0.097 |
+| Mars | 2000-01-01 – 2026-12-01 | 324 | 0.097 | 0.205 |
+| Jupiter | 1990-01-17 – 2040-01-17 | 201 | 0.267 | 0.383 |
+
+The maxima describe these samples only. The 1500–2500 interval used to
+select coefficients carries no uniform error guarantee.
+See the [accuracy tables](https://lizard-isana.github.io/orb.js-docs/concepts/accuracy-provenance/)
+for corrected directions of all seven planets and local Sun and Moon observations.
+
 ## Numerical changes in 3.1.3
 
 - Kepler propagation and lunar positions use TT consistently. Convert UTC
@@ -99,6 +116,10 @@ import * as Orb from '@lizard-isana/orb';
 ```
 
 ### Structured API
+
+For the Sun's geocentric RA/Dec in hours and degrees, use
+`new Orb.Sun().radec(date)` (distance in au). For a site on Earth, use
+`sunEpv00` with an observer as below. EPV00 has a stated range of 1900–2100.
 
 ```js
 import { AstroInstant } from '@lizard-isana/orb/time';

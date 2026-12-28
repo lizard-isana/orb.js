@@ -42,6 +42,18 @@ comparisons and DE441 residuals measure different effects. The separate
 at the original Tokyo dates. The original PR 35 and Horizons data remain
 unchanged. Tests still apply the independent Horizons thresholds.
 
+## Published direction tables
+
+Run `node test/v32/accuracy.mjs` after building. It checks the rounded values
+in both usage guides and the README. Use the same rows for the manual's
+accuracy-provenance pages. The geometric samples above use TDB directly.
+For apparent equatorial and local horizontal directions, see the query
+settings in `../fixtures/horizons-planets-apparent.json` and
+`../fixtures/horizons-topocentric-tokyo-2026-07-18.json`. Both use UTC input,
+light time and annual aberration without refraction. Compute the angle
+between unit vectors as twice the arcsine of half the chord length. Take
+the unweighted RMS and maximum per body and geometry before rounding.
+
 ## Informational timings
 
 Run from the repository root with a current build. The first command uses
