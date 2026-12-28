@@ -23,6 +23,7 @@ Current release-related decisions:
 
 Current implementation plans:
 
+- [3.2 maintenance and proposed 3.3 roadmap](plans/2026-12-28-v3.3-roadmap.md)
 - [3.2 development and coordinated manual release](plans/2026-09-27-v3.2-documentation-driven-release.md)
   (revised 2026-12-27, integration branch `v3`)
 - `plans/2026-09-25-orb-docs-project-architecture.md` (accepted architecture
