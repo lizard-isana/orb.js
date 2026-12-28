@@ -4294,6 +4294,28 @@ class Satellite{
   }
 }
 
+// Share diagnostics across observer construction and direct ENU conversions.
+let warnedDefault = false;
+let warnedIgnored = false;
+
+function observerHeight(location) {
+  const height = location.height;
+  if ('altitude' in location) {
+    if (height == null && !warnedDefault) {
+      warnedDefault = true;
+      globalThis.console?.warn?.(
+        "[orb.js] The structured API does not support 'altitude'. Use 'height' (km). Defaulting to 0 km."
+      );
+    } else if (height != null && !warnedIgnored) {
+      warnedIgnored = true;
+      globalThis.console?.warn?.(
+        "[orb.js] The structured API does not support 'altitude'. Ignoring it and using 'height' (km)."
+      );
+    }
+  }
+  return height ?? 0;
+}
+
 const WGS84 = Object.freeze({
   a: 6378.137,
   f: 1 / 298.257223563,
@@ -4312,7 +4334,7 @@ function requireObserver(observer) {
   }
   const latitude = requireFinite(observer.latitude, 'observer.latitude');
   const longitude = requireFinite(observer.longitude, 'observer.longitude');
-  const height = requireFinite(observer.height ?? 0, 'observer.height');
+  const height = requireFinite(observerHeight(observer), 'observer.height');
   if (latitude < -Math.PI / 2 || latitude > Math.PI / 2) {
     throw new RangeError('observer.latitude must be within -pi/2 and +pi/2 radians');
   }

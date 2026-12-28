@@ -1,3 +1,4 @@
+import { observerHeight } from './observer-height.js';
 const TWO_PI = 2 * Math.PI;
 
 export const WGS84 = Object.freeze({
@@ -24,7 +25,7 @@ function requireObserver(observer) {
   }
   const latitude = requireFinite(observer.latitude, 'observer.latitude');
   const longitude = requireFinite(observer.longitude, 'observer.longitude');
-  const height = requireFinite(observer.height ?? 0, 'observer.height');
+  const height = requireFinite(observerHeight(observer), 'observer.height');
   if (latitude < -Math.PI / 2 || latitude > Math.PI / 2) {
     throw new RangeError('observer.latitude must be within -pi/2 and +pi/2 radians');
   }

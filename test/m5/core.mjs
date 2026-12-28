@@ -3,7 +3,7 @@ import { createRequire } from 'module';
 
 import { satellitePasses } from '../../src/events/index.js';
 import { DEG, transform } from '../../src/frames/index.js';
-import { ecefToGeodetic } from '../../src/geodesy/index.js';
+import { ecefToGeodetic, enuToHorizontal } from '../../src/geodesy/index.js';
 import { createObserver } from '../../src/observer/index.js';
 import {
   createSatellite,
@@ -201,6 +201,22 @@ test('structured geodetic output uses the common TEME/ECEF and WGS-84 path', () 
   assert.ok(Math.abs(actual.latitude - expected.latitude) < 1e-14);
   assert.ok(Math.abs(actual.longitude - expected.longitude) < 1e-14);
   assert.ok(Math.abs(actual.height - expected.height) < 1e-12);
+});
+
+test('ISS pointing agrees with ENU at an elevated site and at default height', () => {
+  // Fixed frame 1194 at 24 fps. Regression values, not measured ISS positions.
+  const time = AstroInstant.fromISO('2020-01-22T08:46:10.250Z', { dut1: 0 }).addSeconds(1194 / 24);
+  const satellite = createSatellite(passFixture.tle);
+  const location = { latitude: -23 * DEG, longitude: -67.75 * DEG };
+  for (const [site, elevationDeg] of [[{ ...location, height: 5 }, 25.645304], [location, 25.945847]]) {
+    const observed = createObserver(site).observe(satellite, time);
+    const relative = transform(satellite.state(time), { frame: 'enu', observer: site });
+    const pointing = enuToHorizontal(relative.r);
+    assert.ok(Math.abs(observed.elevation / DEG - elevationDeg) < 1e-6);
+    assert.ok(Math.abs(observed.azimuth / DEG - 42.409718) < 1e-6);
+    assert.ok(Math.abs(pointing.elevation - observed.elevation) < 1e-12);
+    assert.ok(Math.abs(pointing.azimuth - observed.azimuth) < 1e-12);
+  }
 });
 
 test('structured satellites integrate directly with observer and pass events', () => {
