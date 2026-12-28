@@ -735,6 +735,15 @@ For an origin change, use the same epoch, scales, axes and units. For example,
 add Mars relative to the Sun to Phobos relative to Mars component by component,
 for both `r` and `v`.
 
+For TT state vectors, rounding an absolute Julian date to a single number
+can prevent light-time convergence. A workaround is to use TT days from
+J2000 inside the interpolator only. For both samples and queries, take
+`const [a, b] = time.jd2parts('tt')` and compute `(a - 2451545) + b`.
+Subtracting after `time.jd('tt')` cannot recover lost digits. Return the
+original `AstroInstant` as `t` and cover emission times in the table.
+An origin near the observation can cause rounding to flag intervals
+exactly at `maxGapSeconds` as gaps.
+
 Use a fitted ellipse for display. Pass at least eight bound osculating rows
 spanning a revolution without a declared gap. Fit only on the chosen interval.
 Use `meanMotion` on every row or `meanMotionPrior` in the input units to
