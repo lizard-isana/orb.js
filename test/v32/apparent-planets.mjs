@@ -69,6 +69,44 @@ for (const key of Object.keys(both)) {
 }
 assert.throws(() => new Orb.Planet('ear', both), RangeError);
 
+// Each instance takes its own settings even when callers reuse the object.
+for (const key of ['lightTime', 'aberration', 'earthVsop87a']) {
+  const options = { lightTime: false, aberration: false, earthVsop87a: 'short' };
+  const mars = new Orb.Mars(options);
+  const venus = new Orb.Planet('Venus', options);
+  const observation = new Orb.Observation({ observer, target: mars });
+  const expected = observation.azel(date);
+  options[key] = key === 'earthVsop87a' ? 'full' : 'false';
+  assert.deepEqual(mars.radec(date), new Orb.Mars().radec(date));
+  assert.deepEqual(venus.radecOfDate(date), new Orb.Venus().radecOfDate(date));
+  assert.deepEqual(observation.azel(date), expected);
+}
+{
+  let reads = 0;
+  const options = Object.create({ aberration: true });
+  Object.defineProperty(options, 'lightTime', { get: () => ++reads === 1 });
+  const mars = new Orb.Mars(options);
+  options.aberration = false;
+  assert.deepEqual(mars.radec(date), new Orb.Mars(both).radec(date));
+  assert.equal(reads, 1);
+}
+
+// Snapshot the choice, but look up the selected Earth table at calculation time.
+{
+  const options = { earthVsop87a: 'full', vsop87a: 'short', ...both };
+  const mars = new Orb.Mars(options);
+  options.earthVsop87a = 'short';
+  options.vsop87a = 'full';
+  assert.throws(() => mars.radec(date), /Earth.*not registered/);
+  Orb.registerVSOP87A('Earth', (await import('@lizard-isana/orb/vsop87a/earth')).default);
+  try {
+    const expected = new Orb.Mars({ earthVsop87a: 'full', ...both });
+    assert.deepEqual(mars.radec(date), expected.radec(date));
+  } finally {
+    Orb.unregisterVSOP87A('Earth');
+  }
+}
+
 // The n=1 polynomial derivative survives at t=0. Both grouped and
 // individual triples contribute to the same velocity.
 const velocity = [0, 0, 0];
