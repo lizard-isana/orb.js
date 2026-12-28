@@ -19,6 +19,14 @@ module, and browser UMD builds.
 npm install @lizard-isana/orb
 ```
 
+## Changes in 3.2.1
+
+Planet constructors now read correction flags and VSOP87A table selections
+once. Reusing or editing the original options object leaves previously
+created planets unchanged. Create a new instance to change the settings.
+The [direction accuracy tables](#direction-accuracy) give sample dates
+and measured angular errors.
+
 ## Changes in 3.2.0
 
 - Use `/interpolation` to interpolate sampled state vectors or osculating
@@ -147,7 +155,7 @@ requested.
 `dist/orb.js` is the complete UMD build and exposes `window.Orb`:
 
 ```html
-<script src="https://unpkg.com/@lizard-isana/orb@3.2.0/dist/orb.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.1/dist/orb.js"></script>
 <script>
   const moon = new Orb.Luna().radec(new Date());
 </script>
@@ -158,14 +166,14 @@ small classic-script preflight first:
 
 ```html
 <div id="orb-status"></div>
-<script src="https://unpkg.com/@lizard-isana/orb@3.2.0/dist/orb-compat.min.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.1/dist/orb-compat.min.js"></script>
 <script>
   var report = OrbCompatibility.checkCompatibility();
   if (!report.supported) {
     document.getElementById('orb-status').textContent = report.message;
   } else {
     var script = document.createElement('script');
-    script.src = 'https://unpkg.com/@lizard-isana/orb@3.2.0/dist/orb.js';
+    script.src = 'https://unpkg.com/@lizard-isana/orb@3.2.1/dist/orb.js';
     document.head.appendChild(script);
   }
 </script>
@@ -208,7 +216,7 @@ semantics.
 
 ## Optional star catalogues and constellation lines
 
-The [sky supplement](https://github.com/lizard-isana/orb.js/tree/v3.2.0/supplement)
+The [sky supplement](https://github.com/lizard-isana/orb.js/tree/v3.2.1/supplement)
 provides three HYG 4.2 star
 catalogues, Japanese star names and line figures for all 88 constellations.
 Each catalogue includes every line endpoint. Join stars and lines by HIP
