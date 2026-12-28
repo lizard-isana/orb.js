@@ -1330,17 +1330,20 @@ function planetRadec(planet, date, convert) {
 
 class VSOP {
   constructor(target, options = {}) {
+    // Read each setting once so validation and later calculations agree.
+    const { lightTime, aberration, vsop87a, earthVsop87a } = options ?? {};
+    const settings = { lightTime, aberration, vsop87a, earthVsop87a };
     for (const key of ['lightTime', 'aberration']) {
-      if (options?.[key] !== undefined && typeof options[key] !== 'boolean') {
+      if (settings[key] !== undefined && typeof settings[key] !== 'boolean') {
         throw new TypeError(`VSOP: ${key} must be boolean`);
       }
     }
-    if ((options?.lightTime || options?.aberration) && normalizeVSOP87ABody(target) === 'Earth') {
+    if ((lightTime || aberration) && normalizeVSOP87ABody(target) === 'Earth') {
       throw new RangeError('VSOP: a geocentric direction requires a target other than Earth');
     }
     this.target = target;
-    this.vsop_options = options;
-    bindSeries(this, target, options);
+    this.vsop_options = settings;
+    bindSeries(this, target, settings);
   }
 
   exec_vsop = (date) => heliocentricXYZ(seriesTable(this), date);
