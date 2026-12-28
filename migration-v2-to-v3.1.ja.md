@@ -132,6 +132,12 @@ API ではありません。
 構造化 API は追加の ES module サブパスです。従来 API の複数の天文慣習が混在した
 単位ではなく、`AstroInstant`、ラジアン、km、km/s、明示的な状態メタデータを使います。
 
+**移行時の注意**　緯度・経度を度からラジアンに変換し、高さのキーを
+`altitude` から `height` に変更してください。単位はどちらも km です。
+構造化 API は `altitude` を無視します。`height` を省略すると高さは 0 km です。
+この版では `altitude` を渡すと、0 km を使う場合と指定した `height` を使う場合に
+それぞれモジュールの読み込み後初回だけ `console.warn` で通知します。
+
 ```js
 import { AstroInstant } from '@lizard-isana/orb/time';
 import { createObserver } from '@lizard-isana/orb/observer';

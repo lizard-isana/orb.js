@@ -137,6 +137,12 @@ Structured APIs are additive ES-module subpaths. They use `AstroInstant`, radian
 kilometers, kilometers per second, and explicit state metadata rather than the
 legacy API's mixed astronomy conventions.
 
+**Migration note.** Convert latitude and longitude from degrees to radians
+and rename `altitude` to `height`. Both use km. The structured API ignores
+`altitude` and defaults to 0 km if you omit `height`. In this version,
+passing `altitude` triggers a `console.warn` message once per module instance
+for each case (defaulting to 0 km or using the supplied `height`).
+
 ```js
 import { AstroInstant } from '@lizard-isana/orb/time';
 import { createObserver } from '@lizard-isana/orb/observer';

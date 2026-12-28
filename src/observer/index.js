@@ -1,3 +1,4 @@
+import { observerHeight } from '../geodesy/observer-height.js';
 import {
   makeState,
   normalizeAngle,
@@ -169,7 +170,7 @@ export function createObserver(location, configuration = {}) {
   const geodetic = Object.freeze({
     latitude: location.latitude,
     longitude: location.longitude,
-    height: location.height ?? 0
+    height: observerHeight(location)
   });
   const siteEcef = geodeticToEcef(geodetic);
   if (!earth || typeof earth.state !== 'function') {

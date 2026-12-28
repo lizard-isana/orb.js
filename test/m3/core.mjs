@@ -61,6 +61,42 @@ const moon = adaptLegacyMoon(new Orb.Luna());
 Orb.registerVSOP87A('Mars', MARS_FULL_COEF);
 const mars = adaptLegacyPlanet(new Orb.Mars({ vsop87a: 'full' }), { name: 'mars' });
 
+test('observer and ENU share one altitude warning per height outcome', () => {
+  const instant = AstroInstant.fromISO('2026-07-18T12:00:00Z');
+  const state = geocentricState(moon, instant);
+  const enu = observer => transform(state, { frame: 'enu', observer }).r;
+  const site = { latitude: 0.5, longitude: 1 };
+  const legacyKey = { ...site, altitude: 5 };
+  const both = { ...legacyKey, height: 2 };
+  const warnings = [];
+  const warn = console.warn;
+  try {
+    console.warn = message => warnings.push(message);
+    const seaLevel = enu(site);
+    const elevated = enu({ ...site, height: 2 });
+    assert.strictEqual(createObserver(site).height, 0);
+    assert.strictEqual(createObserver(location).height, location.height);
+    assert.deepStrictEqual(warnings, []);
+
+    assert.strictEqual(createObserver(legacyKey).height, 0);
+    assert.strictEqual(warnings.length, 1);
+    assert.match(warnings[0], /'altitude'.*'height' \(km\).*0 km/);
+    assert.deepStrictEqual(enu(legacyKey), seaLevel);
+    assert.strictEqual(createObserver({ ...legacyKey, height: null }).height, 0);
+    assert.strictEqual(warnings.length, 1);
+
+    assert.deepStrictEqual(enu(both), elevated);
+    assert.strictEqual(warnings.length, 2);
+    assert.match(warnings[1], /'altitude'.*Ignoring.*'height'/);
+    assert.strictEqual(createObserver(both).height, 2);
+    assert.strictEqual(createObserver({ ...legacyKey, height: 0 }).height, 0);
+    assert.deepStrictEqual(enu(both), elevated);
+    assert.strictEqual(warnings.length, 2);
+  } finally {
+    console.warn = warn;
+  }
+});
+
 test('the omitted third argument is the explicit geometric, airless default', () => {
   assert.deepStrictEqual(OBSERVER_DEFAULTS, {
     frameModel: 'iau2006-2000b',
