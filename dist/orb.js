@@ -838,7 +838,9 @@
 
     return copyCenterMetadata$1({
       ra: precessedRa / 15,
-      dec: Math.asin(C) / rad,
+      // Near either pole C can round to or beyond ±1. The equatorial
+      // projection still resolves the angular distance from the pole.
+      dec: Math.atan2(C, Math.hypot(A, B)) / rad,
       distance: parameter.distance,
       date: to,
       coordinate_keywords: "equatorial spherical",
