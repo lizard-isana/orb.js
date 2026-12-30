@@ -278,6 +278,25 @@ test('property: precession round trip returns the original direction', () => {
   }
 });
 
+test('property: precession retains small offsets from both celestial poles', () => {
+  const date = new Date('2027-03-21T03:08:00Z');
+  // J2000 direction of a near-polar axis and its antipode. The rotated
+  // sine can round past ±1 even though the transverse component is nonzero.
+  for (const sign of [1, -1]) {
+    const source = {
+      ra: 23.988376257608834 - (sign < 0 ? 12 : 0),
+      dec: sign * 89.84848329584713,
+      distance: 1
+    };
+    const result = Orb.Precession({ ...source, from: Orb.J2000Epoch, to: date });
+    assert.ok(result.dec * sign > 89.999999 && result.dec * sign < 90, 'dec=' + result.dec);
+    const back = Orb.Precession({ ...result, from: date, to: Orb.J2000Epoch });
+    const a = Orb.RadecToXYZ(source);
+    const b = Orb.RadecToXYZ(back);
+    assert.ok(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 1e-13);
+  }
+});
+
 test('property: precession preserves distance-unit and origin metadata', () => {
   const source = {
     ra: 6.45,
