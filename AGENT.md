@@ -4,6 +4,11 @@ This repository is the general-purpose astronomical calculation library used by 
 
 ## Working Principles
 
+> 知らなくても使える。知っていれば制御できる。
+
+Keep the library lightweight. [Traceable](.ai/decisions/2026-12-30-traceable-library.md)
+remains an open question.
+
 - Keep `orb.js` independent from downstream application behavior.
 - Preserve existing synchronous APIs unless there is a strong reason to change them.
 - Keep default behavior backward compatible.
