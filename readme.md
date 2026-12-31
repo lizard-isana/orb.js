@@ -19,6 +19,12 @@ module, and browser UMD builds.
 npm install @lizard-isana/orb
 ```
 
+## Changes in 3.2.2
+
+- `Orb.Precession()` preserves small declination offsets near both celestial poles and avoids NaN from rounding. Right ascension at an exact pole remains arbitrary.
+- The Module API warns when it ignores `altitude`. Use `height` in km. Omitting it still gives 0 km. The Integrated API continues to use `altitude`.
+- For sampled spacecraft states, a single absolute Julian date can still cause light-time iteration to fail. The guides show how to interpolate in TT days from J2000 using two-part dates. Solver tolerances and iteration limits are unchanged.
+
 ## Changes in 3.2.1
 
 Planet constructors now read correction flags and VSOP87A table selections
@@ -155,7 +161,7 @@ requested.
 `dist/orb.js` is the complete UMD build and exposes `window.Orb`:
 
 ```html
-<script src="https://unpkg.com/@lizard-isana/orb@3.2.1/dist/orb.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.2/dist/orb.js"></script>
 <script>
   const moon = new Orb.Luna().radec(new Date());
 </script>
@@ -166,14 +172,14 @@ small classic-script preflight first:
 
 ```html
 <div id="orb-status"></div>
-<script src="https://unpkg.com/@lizard-isana/orb@3.2.1/dist/orb-compat.min.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.2/dist/orb-compat.min.js"></script>
 <script>
   var report = OrbCompatibility.checkCompatibility();
   if (!report.supported) {
     document.getElementById('orb-status').textContent = report.message;
   } else {
     var script = document.createElement('script');
-    script.src = 'https://unpkg.com/@lizard-isana/orb@3.2.1/dist/orb.js';
+    script.src = 'https://unpkg.com/@lizard-isana/orb@3.2.2/dist/orb.js';
     document.head.appendChild(script);
   }
 </script>
@@ -216,7 +222,7 @@ semantics.
 
 ## Optional star catalogues and constellation lines
 
-The [sky supplement](https://github.com/lizard-isana/orb.js/tree/v3.2.1/supplement)
+The [sky supplement](https://github.com/lizard-isana/orb.js/tree/v3.2.2/supplement)
 provides three HYG 4.2 star
 catalogues, Japanese star names and line figures for all 88 constellations.
 Each catalogue includes every line endpoint. Join stars and lines by HIP

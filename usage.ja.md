@@ -26,7 +26,7 @@ import { createObserver } from '@lizard-isana/orb/observer';
 定義します。CDN を使う場合は正確なパッケージバージョンを固定してください。
 
 ```html
-<script src="https://unpkg.com/@lizard-isana/orb@3.2.1/dist/orb.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.2/dist/orb.js"></script>
 ```
 
 本体を読む前に未対応環境を通知したい場合は、クラシックスクリプトの事前チェックを
@@ -34,14 +34,14 @@ import { createObserver } from '@lizard-isana/orb/observer';
 
 ```html
 <div id="orb-status"></div>
-<script src="https://unpkg.com/@lizard-isana/orb@3.2.1/dist/orb-compat.min.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.2/dist/orb-compat.min.js"></script>
 <script>
   var report = OrbCompatibility.checkCompatibility();
   if (!report.supported) {
     document.getElementById('orb-status').textContent = report.message;
   } else {
     var script = document.createElement('script');
-    script.src = 'https://unpkg.com/@lizard-isana/orb@3.2.1/dist/orb.js';
+    script.src = 'https://unpkg.com/@lizard-isana/orb@3.2.2/dist/orb.js';
     document.head.appendChild(script);
   }
 </script>

@@ -48,7 +48,7 @@ import * as Orb from '@lizard-isana/orb';
 <script src="https://cdn.jsdelivr.net/gh/lizard-isana/orb.js@v2.4.1/build/orb.v2.js"></script>
 
 <!-- v3.1 -->
-<script src="https://unpkg.com/@lizard-isana/orb@3.2.1/dist/orb.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.2/dist/orb.js"></script>
 ```
 
 公開ファイルは `dist/orb.js` です。CDN URL にはパッケージ名、バージョン、
