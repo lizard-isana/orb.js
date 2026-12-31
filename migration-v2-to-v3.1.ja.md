@@ -47,8 +47,8 @@ import * as Orb from '@lizard-isana/orb';
 <!-- v2.4.1（凍結版） -->
 <script src="https://cdn.jsdelivr.net/gh/lizard-isana/orb.js@v2.4.1/build/orb.v2.js"></script>
 
-<!-- v3.1 -->
-<script src="https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb.js"></script>
+<!-- v3.2.1 -->
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.1/dist/orb.js"></script>
 ```
 
 公開ファイルは `dist/orb.js` です。CDN URL にはパッケージ名、バージョン、
@@ -135,8 +135,9 @@ API ではありません。
 **移行時の注意**　緯度・経度を度からラジアンに変換し、高さのキーを
 `altitude` から `height` に変更してください。単位はどちらも km です。
 構造化 API は `altitude` を無視します。`height` を省略すると高さは 0 km です。
-この版では `altitude` を渡すと、0 km を使う場合と指定した `height` を使う場合に
-それぞれモジュールの読み込み後初回だけ `console.warn` で通知します。
+公開版 3.2.1 では警告は出ません。`v3` ブランチの開発版では `altitude` を渡すと、
+0 km を使う場合と指定した `height` を使う場合にそれぞれモジュールの読み込み後
+初回だけ `console.warn` で通知します。
 
 ```js
 import { AstroInstant } from '@lizard-isana/orb/time';

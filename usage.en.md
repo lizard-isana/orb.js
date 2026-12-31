@@ -1,9 +1,11 @@
-# orb.js v3.1 — Usage
+# orb.js v3.2.1 — Usage
 
-orb.js provides astronomical calculations without runtime dependencies. v3.1
+orb.js provides astronomical calculations without runtime dependencies. v3.2.1
 has a compatible package-root API for existing applications and additive
 structured ES-module subpaths for calculations that need explicit frames,
 centers, units, time scales, corrections, or provenance.
+
+See the [3.3 preview](#33-preview) section for features under development.
 
 ## Install and load
 
@@ -27,7 +29,7 @@ For a browser, load `dist/orb.js`. The complete UMD build exposes
 `window.Orb`. Pin an exact package version when using a CDN.
 
 ```html
-<script src="https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.1/dist/orb.js"></script>
 ```
 
 To report an unsupported runtime before loading the main bundle, load the
@@ -35,14 +37,14 @@ classic preflight first and conditionally add orb.js:
 
 ```html
 <div id="orb-status"></div>
-<script src="https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb-compat.min.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.1/dist/orb-compat.min.js"></script>
 <script>
   var report = OrbCompatibility.checkCompatibility();
   if (!report.supported) {
     document.getElementById('orb-status').textContent = report.message;
   } else {
     var script = document.createElement('script');
-    script.src = 'https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb.js';
+    script.src = 'https://unpkg.com/@lizard-isana/orb@3.2.1/dist/orb.js';
     document.head.appendChild(script);
   }
 </script>
@@ -131,7 +133,7 @@ coordinates of date in km. `Luna.parallax(date)` returns horizontal parallax
 in degrees, and `Luna.phase(date)` returns days since the most recent computed
 new moon at or before the requested time.
 
-### Optional planet corrections (3.2 preview)
+### Optional planet corrections
 
 Starting in 3.2.1, a planet reads correction and table settings at construction. Changing the supplied options later leaves that planet unchanged. Create a new instance to use different settings.
 
@@ -336,47 +338,7 @@ The module also exports IAU 2006 precession, IAU 2000B nutation, IAU 1982
 sidereal rotation, angle constants, vector/matrix helpers, and legacy-body
 adapters. Unknown frames and unsupported transform paths throw.
 
-#### Rotating coordinates for a pair of bodies
-
-This example places the Sun at the origin and Earth at approximately
-`[1, 0, 0]`. The last line places a point halfway to Earth.
-
-```js
-import { createRotatingFrame } from '@lizard-isana/orb/frames';
-import { earth, sun } from '@lizard-isana/orb/models/earth-epv00';
-import { AstroInstant } from '@lizard-isana/orb/time';
-
-const instant = AstroInstant.fromISO('2027-01-01T00:00:00Z');
-const frame = createRotatingFrame({ origin: sun, reference: earth, normalizeDistance: true });
-const position = frame.transform(earth.state(instant));
-const restored = frame.inverseTransform(position);
-
-const axes = frame.at(instant);
-const midpoint = axes.inverseTransform({ r: [0.5, 0, 0] });
-```
-
-- `origin` accepts a center name such as `'earth'` or a named body with
-  `state(instant)`. The `reference` body supplies its state relative to the
-  origin or the same center as the origin body. The target may also be
-  relative to the named reference. Supply geometric states at the same
-  instant in km and km/s. No body lookup is performed.
-- +X points toward the reference. +Z follows relative angular momentum,
-  and +Y completes the right-handed axes. If relative velocity is missing,
-  the frame samples positions at ±30 seconds in equatorial J2000 axes.
-  Set `differenceSeconds` to change this half-step. Both samples must be
-  available. Coincident bodies and radial motion have no unique axes.
-- `frame.transform(state)` uses `state.t`. The result carries `r`, `t`,
-  `center`, `frame: 'rotating'` and `unit: 'kilometer'` by default.
-  `normalizeDistance: true` divides by the instantaneous separation and
-  sets `unit: 'dimensionless'`. Both directions return positions only
-  (`v: null`). Use the same frame's `inverseTransform(position)` to recover
-  the original center and axes. Raw `{ t, r }` uses the configured scale
-  and returns an origin-centered equatorial J2000 state in km.
-- Reuse `frame.at(instant)` across targets. Its `transform` and
-  `inverseTransform` use the fixed epoch, so a raw input may omit `t`.
-  An explicit time must match the input. `axes.distanceKm` gives the
-  separation. `axes.matrix` rotates origin-relative equatorial J2000
-  vectors into these axes without translation or scaling.
+For rotating coordinates defined by two bodies, see the [3.3 preview](#33-preview).
 
 ### `@lizard-isana/orb/geodesy`
 
@@ -390,13 +352,14 @@ helpers. Use these tokens when storing or exchanging structured metadata.
 
 ## Structured Kepler propagation
 
-`@lizard-isana/orb/kepler` exports `propagateKepler`, `elementsToState`,
+`@lizard-isana/orb/kepler` exports `propagateTwoBody` (also available as
+`propagateKepler`), `elementsToState`,
 `stateToElements`, `stumpffC`, `stumpffS`, and common `GM` values.
 
 ```js
-import { GM, propagateKepler } from '@lizard-isana/orb/kepler';
+import { GM, propagateTwoBody } from '@lizard-isana/orb/kepler';
 
-const next = propagateKepler(
+const next = propagateTwoBody(
   [7000, 0, 0],
   [0, 7.5, 1],
   600,
@@ -425,9 +388,9 @@ Earth/Sun models.
 
 Specify latitude and longitude in radians and WGS-84 ellipsoidal `height` in km.
 
-From the repository root, run `node supplement/sky-and-iss.mjs` to compare
-a star direction and a satellite position relative to the observer in the
-same east, north, up (ENU) frame.
+On the `v3` branch, run `node supplement/sky-and-iss.mjs` from the repository
+root to compare the direction of Rigel and the position of the ISS relative
+to the observer in the same east, north, up (ENU) frame.
 
 ```js
 import { AstroInstant } from '@lizard-isana/orb/time';
@@ -713,13 +676,9 @@ For reproducible work, record the package version, UTC instant and relevant
 time-scale inputs, frame, center, units, model options, observer location,
 corrections, and TLE/OMM epoch. Avoid tests based on the current time.
 
-## License
+## 3.2 — sampled ephemerides and mean elements
 
-MIT — see [MIT-LICENSE](MIT-LICENSE).
-
-## 3.2 preview — sampled ephemerides and mean elements
-
-These opt-in ESM modules are available in the development build. The example
+These ESM modules are available as separate subpaths. The example
 uses synthetic data and a supplied pole in the sample frame. Replace the
 rows and GM together. For Horizons use geometric, planet-centered samples.
 Convert degree fields to radians, including the numerator of mean motion.
@@ -823,3 +782,63 @@ the fit interval pass `{ extrapolate: true }` explicitly and inspect
   compact Mars. Set `vsop87a: 'full'` as well for a registered full Mars.
   For J2000 use `Orb.EclipticToEquatorialJ2000({date, ecliptic: mars.xyz(date), earthVsop87a: 'full'})`.
   Missing tables throw. Both defaults remain compact.
+
+## 3.3 preview
+
+This example requires a development build from the `v3` branch.
+The published 3.2.1 package does not include these features.
+Save the example as `rotating.mjs` in the repository root on that branch
+and run `node rotating.mjs`.
+
+### Rotating coordinates for a pair of bodies
+
+`createRotatingFrame()` in `/frames` builds rotating axes at each instant from
+two bodies' positions and relative motion. `FRAMES` in `/vocab` also gains the
+`rotating` token. Use the returned frame's `transform()` and `inverseTransform()`
+methods to convert positions.
+
+This example places the Sun at the origin and Earth at approximately
+`[1, 0, 0]`. It prints Earth's normalized position, then the heliocentric
+positions of Earth and the Sun–Earth midpoint in km.
+
+```js
+import { createRotatingFrame } from '@lizard-isana/orb/frames';
+import { earth, sun } from '@lizard-isana/orb/models/earth-epv00';
+import { AstroInstant } from '@lizard-isana/orb/time';
+
+const instant = AstroInstant.fromISO('2027-01-01T00:00:00Z');
+const frame = createRotatingFrame({ origin: sun, reference: earth, normalizeDistance: true });
+const position = frame.transform(earth.state(instant));
+const restored = frame.inverseTransform(position);
+
+const axes = frame.at(instant);
+const midpoint = axes.inverseTransform({ r: [0.5, 0, 0] });
+console.log(position.r, restored.r, midpoint.r);
+```
+
+- `origin` accepts a center name such as `'earth'` or a named body with
+  `state(instant)`. The `reference` body supplies its state relative to the
+  origin or the same center as the origin body. The target may also be
+  relative to the named reference. Supply geometric states at the same
+  instant in km and km/s. No body lookup is performed.
+- +X points toward the reference. +Z follows relative angular momentum,
+  and +Y completes the right-handed axes. If relative velocity is missing,
+  the frame samples positions at ±30 seconds in equatorial J2000 axes.
+  Set `differenceSeconds` to change this half-step. Both samples must be
+  available. Coincident bodies and radial motion have no unique axes.
+- `frame.transform(state)` uses `state.t`. The result carries `r`, `t`,
+  `center`, `frame: 'rotating'` and `unit: 'kilometer'` by default.
+  `normalizeDistance: true` divides by the instantaneous separation and
+  sets `unit: 'dimensionless'`. Both directions return positions only
+  (`v: null`). Use the same frame's `inverseTransform(position)` to recover
+  the original center and axes. Raw `{ t, r }` uses the configured scale
+  and returns an origin-centered equatorial J2000 state in km.
+- Reuse `frame.at(instant)` across targets. Its `transform` and
+  `inverseTransform` use the fixed epoch, so a raw input may omit `t`.
+  An explicit time must match the input. `axes.distanceKm` gives the
+  separation. `axes.matrix` rotates origin-relative equatorial J2000
+  vectors into these axes without translation or scaling.
+
+## License
+
+MIT — see [MIT-LICENSE](MIT-LICENSE).

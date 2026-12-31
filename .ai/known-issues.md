@@ -1,8 +1,8 @@
-# orb.js v3.1.1 known limitations and release gaps
+# orb.js v3.2.0 known limitations and release gaps
 
-Updated: 2026-09-24
+Updated: 2026-12-27
 
-This file defines the boundary for the v3.1.1 code freeze. A reproducible case
+This file defines the boundary for the v3.2.0 code freeze. A reproducible case
 that violates a documented public contract, changes result validity according
 to API composition, or produces an incorrect finite result remains a release
 candidate fix. Documented legacy singularities, caller-controlled resolution
@@ -31,19 +31,6 @@ sampling grid does not guarantee discovery of every extremum of an arbitrary
 function. This is the documented discovery-resolution limit, not the resolved
 end-adjacent maximum omission.
 
-### KI-002: Legacy Cartesian singular-orbit angles
-
-The legacy `Orb.Cartesian` predates the structured singular-orbit conventions.
-Exactly circular or equatorial inputs can leave angular fields as `NaN`.
-On `112959b`, an equatorial orbit with eccentricity 0.2 reproduces a `NaN`
-`argument_of_periapsis`; structured circular/equatorial conversion returns
-finite angles using its documented conventions.
-
-Workaround: use structured `stateToElements()` and `elementsToState()` for
-these cases. This remains documented compatibility behavior rather than a
-v3.1.1 rewrite. The corrected non-singular periapsis/apoapsis round trips are
-not covered by this exception.
-
 ### KI-003: UTC leap-second labels are not representable
 
 `AstroInstant` follows the JavaScript Date/Unix timeline for `addSeconds()` and
@@ -69,19 +56,29 @@ and choose a model/reference appropriate to dates outside it. Do not interpret
 absence of an exception as a precision guarantee. This is a documented model
 boundary, not a newly measured accuracy defect.
 
-## Release-validation gaps
+### KI-005: Representative orbits depend on the fitting interval
 
-- **RV-001 — Browser engines:** Execute the release candidate in Firefox and WebKit/Safari before claiming
-  cross-engine browser verification. Node, Chrome, and the Codex in-app browser
-  results do not substitute for those engines.
-- **RV-002 — Dependency advisories:** Refresh the npm registry vulnerability query immediately before publication.
-  The last recorded `npm audit` result was clean, but it is time-sensitive.
+A fitted mean orbit for a planetary moon approximates the supplied samples.
+A short arc can give poor extrapolations even with small training residuals.
+Check independent dates, model warnings, reference plane and time scale.
+For mission geometry, use a suitable ephemeris. See the
+[Phobos and Deimos comparison](reviews/2026-12-27-v3.2-implementation.md#numerical-results).
 
-These are publication-validation tasks, not reasons to keep changing the
-implementation during code freeze. They remain open; the current audit did
-not execute browsers or issue a fresh registry query.
+## Resolved limitations
 
-## Latest audit disposition
+- KI-002 (legacy Cartesian singular angles) was resolved in 3.1.3.
+  Circular and equatorial states use explicit angle conventions. See
+  [the regression tests](../test/suites/kepler.test.js).
+
+## Release checks
+
+- Recheck both UMD builds in Chromium, Firefox and WebKit for each changed
+  candidate. Record actual engine versions and missing platform coverage.
+- Refresh the npm dependency advisory query immediately before publication.
+- Verify the manual, packaged links and release identity using the
+  [3.2 release plan](plans/2026-09-27-v3.2-documentation-driven-release.md).
+
+## Historical audit of 3.1.1
 
 The audit of `112959b` found no additional code-freeze-blocking defect in the
 verified scope. The former local-maximum boundary omission is resolved and is

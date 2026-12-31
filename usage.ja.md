@@ -1,8 +1,10 @@
-# orb.js v3.1 — 使い方
+# orb.js v3.2.1 — 使い方
 
-orb.js は実行時依存ライブラリなしで天文計算を提供します。v3.1 には、既存アプリ
+orb.js は実行時依存ライブラリなしで天文計算を提供します。v3.2.1 には、既存アプリ
 ケーション向けの互換パッケージルート API と、座標系・中心・単位・時刻系・補正・
 出典を明示するための追加の構造化 ES module サブパスがあります。
+
+開発中の機能は末尾の[3.3 プレビュー](#33-プレビュー)にまとめています。
 
 ## インストールと読み込み
 
@@ -26,7 +28,7 @@ import { createObserver } from '@lizard-isana/orb/observer';
 定義します。CDN を使う場合は正確なパッケージバージョンを固定してください。
 
 ```html
-<script src="https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.1/dist/orb.js"></script>
 ```
 
 本体を読む前に未対応環境を通知したい場合は、クラシックスクリプトの事前チェックを
@@ -34,14 +36,14 @@ import { createObserver } from '@lizard-isana/orb/observer';
 
 ```html
 <div id="orb-status"></div>
-<script src="https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb-compat.min.js"></script>
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.1/dist/orb-compat.min.js"></script>
 <script>
   var report = OrbCompatibility.checkCompatibility();
   if (!report.supported) {
     document.getElementById('orb-status').textContent = report.message;
   } else {
     var script = document.createElement('script');
-    script.src = 'https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb.js';
+    script.src = 'https://unpkg.com/@lizard-isana/orb@3.2.1/dist/orb.js';
     document.head.appendChild(script);
   }
 </script>
@@ -127,7 +129,7 @@ mars.xyz(date);   // 太陽中心・黄道 J2000、au
 `Luna.parallax(date)` は地平視差を度で、`Luna.phase(date)` は指定時刻以前で
 直近となる計算上の新月からの経過日数を返します。
 
-### 惑星の見かけの方向の補正（3.2 プレビュー）
+### 惑星の見かけの方向の補正
 
 3.2.1 以降、惑星の生成時に補正と係数表の指定を読み取ります。渡したオプションを後から変更しても、生成済みの惑星には反映されません。設定を変えるには新しいインスタンスを作ります。
 
@@ -320,44 +322,7 @@ IAU 2006 歳差、IAU 2000B 章動、必要箇所の IAU 1982 恒星時回転、
 ベクトル・行列ヘルパー、従来天体アダプタも公開します。未知の座標系や未対応の変換経路は
 エラーになります。
 
-#### 2天体の共回転座標系
-
-太陽を原点にして、地球をほぼ `[1, 0, 0]` に置く例です。
-最後の行で太陽と地球の中点を日心座標に戻します。
-
-```js
-import { createRotatingFrame } from '@lizard-isana/orb/frames';
-import { earth, sun } from '@lizard-isana/orb/models/earth-epv00';
-import { AstroInstant } from '@lizard-isana/orb/time';
-
-const instant = AstroInstant.fromISO('2027-01-01T00:00:00Z');
-const frame = createRotatingFrame({ origin: sun, reference: earth, normalizeDistance: true });
-const position = frame.transform(earth.state(instant));
-const restored = frame.inverseTransform(position);
-
-const axes = frame.at(instant);
-const midpoint = axes.inverseTransform({ r: [0.5, 0, 0] });
-```
-
-- `origin` は `'earth'` などの中心名、または `name` と `state(instant)` を持つ天体です。
-  `reference` は原点から見た状態、または原点天体と同じ中心からの状態を返す天体です。
-  変換対象は名前付きの基準天体を中心にした状態でも指定できます。
-  各天体には同じ時刻の幾何学的な状態を km と km/s で与えます。天体名の自動検索は行いません。
-- +X は原点から基準天体へ、+Z は相対角運動量の方向へ向け、右手系になるように +Y を決めます。
-  相対速度が得られない場合は、前後30秒の位置を赤道 J2000 にそろえて差分を取ります。
-  前後の秒数は `differenceSeconds` で指定できます。両時刻の位置が必要です。
-  2天体が同じ位置にある場合や純粋な動径運動の場合は軸を決定できません。
-- `frame.transform(state)` は `state.t` を使います。戻り値は `r`、`t`、`center`、
-  `frame: 'rotating'` を持ち、既定の単位は `unit: 'kilometer'` です。
-  `normalizeDistance: true` ではその時刻の天体間距離で割り、`unit: 'dimensionless'` とします。
-  正逆ともに位置だけを変換します（`v: null`）。同じフレームの `inverseTransform(position)` で
-  元の中心と軸に戻せます。`{ t, r }` を直接与えた場合は設定した尺度で解釈し、
-  指定した原点を中心とする赤道 J2000 の状態を km で返します。
-- 同一時刻の複数の位置には `frame.at(instant)` を再利用できます。
-  その `transform` と `inverseTransform` は時刻が固定され、逆変換の入力は `{ r }` だけでも使えます。
-  時刻を明示した場合は入力と一致する必要があります。`axes.distanceKm` は天体間距離、
-  `axes.matrix` は原点からの赤道 J2000 ベクトルを共回転軸に移す回転行列です。
-  行列には原点の移動や距離の正規化を含みません。
+2天体を基準にした共回転座標変換は[3.3 プレビュー](#33-プレビュー)を参照してください。
 
 ### `@lizard-isana/orb/geodesy`
 
@@ -371,13 +336,14 @@ const midpoint = axes.inverseTransform({ r: [0.5, 0, 0] });
 
 ## 構造化 Kepler 伝播
 
-`@lizard-isana/orb/kepler` は `propagateKepler`、`elementsToState`、
+`@lizard-isana/orb/kepler` は `propagateTwoBody`（別名 `propagateKepler`）、
+`elementsToState`、
 `stateToElements`、`stumpffC`、`stumpffS`、一般的な `GM` 値を公開します。
 
 ```js
-import { GM, propagateKepler } from '@lizard-isana/orb/kepler';
+import { GM, propagateTwoBody } from '@lizard-isana/orb/kepler';
 
-const next = propagateKepler(
+const next = propagateTwoBody(
   [7000, 0, 0],
   [0, 7.5, 1],
   600,
@@ -403,8 +369,8 @@ API の従来 Earth/Sun モデルを置き換えません。
 
 緯度・経度はラジアン、WGS-84 楕円体からの高さは `height` に km で指定します。
 
-リポジトリ直下で `node supplement/sky-and-iss.mjs` を実行すると、リゲルと ISS を例に、
-恒星の方向と観測地点から衛星への相対位置を同じ東・北・上（ENU）座標系で比較します。
+`v3` ブランチのリポジトリ直下で `node supplement/sky-and-iss.mjs` を実行すると、
+リゲルの方向と観測地点から見た ISS の相対位置を、同じ東・北・上（ENU）座標系で比較できます。
 
 ```js
 import { AstroInstant } from '@lizard-isana/orb/time';
@@ -656,13 +622,9 @@ v3.1 はパッケージルート API を維持し、`/time`、`/frames`、`/geod
 中心、単位、モデルオプション、観測地点、補正、TLE/OMM 元期を記録してください。
 現在時刻に依存するテストは避けてください。
 
-## ライセンス
+## 3.2 — 暦の補間と平均軌道要素
 
-MIT — [MIT-LICENSE](MIT-LICENSE) を参照してください。
-
-## 3.2 プレビュー — 暦の補間と平均軌道要素
-
-開発版で追加したESモジュールです。以下は基準面の極を指定した合成データの例です。
+3.2 で追加した ES モジュールです。以下は基準面の極を指定した合成データの例です。
 Horizonsを使う場合は惑星中心の幾何学的なデータを選び、同じ出典のGMを使います。
 角度は平均運動の分子も含めて度からラジアンに変換します。
 
@@ -759,3 +721,57 @@ SGP4の平均要素とは別の描画用モデルです。
   地球だけを完全版にできます。火星も完全版にする場合は登録して `vsop87a: 'full'`
   も指定します。J2000では `Orb.EclipticToEquatorialJ2000({date, ecliptic: mars.xyz(date), earthVsop87a: 'full'})`
   を使います。未登録時は例外となり、既定はどちらも短縮版です。
+
+## 3.3 プレビュー
+
+以下の例には `v3` ブランチの開発版が必要です。公開版 3.2.1 には含まれません。
+開発版のリポジトリ直下に例を `rotating.mjs` として保存し、`node rotating.mjs` で実行できます。
+
+### 2天体の共回転座標系
+
+`/frames` の `createRotatingFrame()` は、2天体の位置と相対運動から時刻ごとに
+共回転座標系を作ります。`/vocab` の `FRAMES` にも `rotating` が加わります。
+変換には作成したフレームの `transform()` と `inverseTransform()` を使います。
+
+太陽を原点にして、地球をほぼ `[1, 0, 0]` に置く例です。
+正規化した地球の位置、日心座標に戻した地球の位置（km）、太陽と地球の中点の
+日心座標（km）を順に出力します。
+
+```js
+import { createRotatingFrame } from '@lizard-isana/orb/frames';
+import { earth, sun } from '@lizard-isana/orb/models/earth-epv00';
+import { AstroInstant } from '@lizard-isana/orb/time';
+
+const instant = AstroInstant.fromISO('2027-01-01T00:00:00Z');
+const frame = createRotatingFrame({ origin: sun, reference: earth, normalizeDistance: true });
+const position = frame.transform(earth.state(instant));
+const restored = frame.inverseTransform(position);
+
+const axes = frame.at(instant);
+const midpoint = axes.inverseTransform({ r: [0.5, 0, 0] });
+console.log(position.r, restored.r, midpoint.r);
+```
+
+- `origin` は `'earth'` などの中心名、または `name` と `state(instant)` を持つ天体です。
+  `reference` は原点から見た状態、または原点天体と同じ中心からの状態を返す天体です。
+  変換対象は名前付きの基準天体を中心にした状態でも指定できます。
+  各天体には同じ時刻の幾何学的な状態を km と km/s で与えます。天体名の自動検索は行いません。
+- +X は原点から基準天体へ、+Z は相対角運動量の方向へ向け、右手系になるように +Y を決めます。
+  相対速度が得られない場合は、前後30秒の位置を赤道 J2000 にそろえて差分を取ります。
+  前後の秒数は `differenceSeconds` で指定できます。両時刻の位置が必要です。
+  2天体が同じ位置にある場合や純粋な動径運動の場合は軸を決定できません。
+- `frame.transform(state)` は `state.t` を使います。戻り値は `r`、`t`、`center`、
+  `frame: 'rotating'` を持ち、既定の単位は `unit: 'kilometer'` です。
+  `normalizeDistance: true` ではその時刻の天体間距離で割り、`unit: 'dimensionless'` とします。
+  正逆ともに位置だけを変換します（`v: null`）。同じフレームの `inverseTransform(position)` で
+  元の中心と軸に戻せます。`{ t, r }` を直接与えた場合は設定した尺度で解釈し、
+  指定した原点を中心とする赤道 J2000 の状態を km で返します。
+- 同一時刻の複数の位置には `frame.at(instant)` を再利用できます。
+  その `transform` と `inverseTransform` は時刻が固定され、逆変換の入力は `{ r }` だけでも使えます。
+  時刻を明示した場合は入力と一致する必要があります。`axes.distanceKm` は天体間距離、
+  `axes.matrix` は原点からの赤道 J2000 ベクトルを共回転軸に移す回転行列です。
+  行列には原点の移動や距離の正規化を含みません。
+
+## ライセンス
+
+MIT — [MIT-LICENSE](MIT-LICENSE) を参照してください。

@@ -50,8 +50,8 @@ For a browser, use the complete UMD build. It still creates `window.Orb`:
 <!-- v2.4.1, frozen -->
 <script src="https://cdn.jsdelivr.net/gh/lizard-isana/orb.js@v2.4.1/build/orb.v2.js"></script>
 
-<!-- v3.1 -->
-<script src="https://unpkg.com/@lizard-isana/orb@3.1.3/dist/orb.js"></script>
+<!-- v3.2.1 -->
+<script src="https://unpkg.com/@lizard-isana/orb@3.2.1/dist/orb.js"></script>
 ```
 
 The published file is `dist/orb.js`. A CDN URL should therefore include the
@@ -139,8 +139,9 @@ legacy API's mixed astronomy conventions.
 
 **Migration note.** Convert latitude and longitude from degrees to radians
 and rename `altitude` to `height`. Both use km. The structured API ignores
-`altitude` and defaults to 0 km if you omit `height`. In this version,
-passing `altitude` triggers a `console.warn` message once per module instance
+`altitude` and defaults to 0 km if you omit `height`. The published 3.2.1
+package does this silently. On the `v3` development branch, passing
+`altitude` triggers a `console.warn` message once per module instance
 for each case (defaulting to 0 km or using the supplied `height`).
 
 ```js

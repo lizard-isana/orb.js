@@ -64,6 +64,25 @@ test('public Markdown links resolve locally', () => {
   checkLocalLinks(ROOT);
 });
 
+test('public guides and CDN examples agree on the stable baseline', () => {
+  const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8'));
+  assert.strictEqual(lock.version, version);
+  assert.strictEqual(lock.packages[''].version, version);
+  for (const filename of DOCS) {
+    const source = fs.readFileSync(path.join(ROOT, filename), 'utf8');
+    const pins = Array.from(source.matchAll(/unpkg\.com\/@lizard-isana\/orb@([^/]+)\/dist\//g), m => m[1]);
+    assert.ok(pins.length && pins.every(pin => pin === version), filename + ': check CDN versions');
+    if (filename.startsWith('migration-')) continue;
+    assert.strictEqual(source.match(/^# orb\.js v(\S+)/)?.[1], version, filename);
+    assert.doesNotMatch(source, /3\.2 (?:development )?(?:preview|プレビュー)/i);
+    const sections = source.split(/^## 3\.3 (?:preview|プレビュー)$/m);
+    assert.strictEqual(sections.length, 2, filename + ': missing 3.3 preview');
+    assert.ok(!sections[0].includes('createRotatingFrame'), filename);
+    assert.ok(sections[1].split('\n## ')[0].includes('createRotatingFrame'), filename);
+  }
+});
+
 test('English and Japanese guides publish the same structured surface', () => {
   const english = fs.readFileSync(path.join(ROOT, 'usage.en.md'), 'utf8');
   const japanese = fs.readFileSync(path.join(ROOT, 'usage.ja.md'), 'utf8');
@@ -226,15 +245,18 @@ test('documented examples execute against the exact tarball', () => {
       const guide = fs.readFileSync(path.join(ROOT, 'usage.' + lang + '.md'), 'utf8');
       const example = guide.split('```js\n').find(block => block.startsWith('import { createRotatingFrame }'));
       assert.ok(example, 'missing rotating frame example');
-      assert.strictEqual(runNode(consumer, ['--input-type=module', '-e', example.split('```')[0] + `
+      const output = runNode(consumer, ['--input-type=module', '-e', example.split('```')[0] + `
         import { norm, sub, scale } from '${PACKAGE_NAME}/frames';
-        if (norm(sub(position.r, [1, 0, 0])) > 1e-12 ||
+        import { FRAMES } from '${PACKAGE_NAME}/vocab';
+        if (!FRAMES.includes('rotating') ||
+            norm(sub(position.r, [1, 0, 0])) > 1e-12 ||
             norm(sub(restored.r, earth.state(instant).r)) > 1e-6 ||
             norm(sub(midpoint.r, scale(restored.r, 0.5))) > 1e-6) {
           throw new Error('rotating frame example failed');
         }
         console.log('rotating-ok');
-      `]), 'rotating-ok');
+      `]);
+      assert.match(output, /rotating-ok$/);
     }
 
     assert.strictEqual(runNode(consumer, ['--input-type=module', '-e', `
