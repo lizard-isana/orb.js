@@ -320,6 +320,45 @@ IAU 2006 歳差、IAU 2000B 章動、必要箇所の IAU 1982 恒星時回転、
 ベクトル・行列ヘルパー、従来天体アダプタも公開します。未知の座標系や未対応の変換経路は
 エラーになります。
 
+#### 2天体の共回転座標系
+
+太陽を原点にして、地球をほぼ `[1, 0, 0]` に置く例です。
+最後の行で太陽と地球の中点を日心座標に戻します。
+
+```js
+import { createRotatingFrame } from '@lizard-isana/orb/frames';
+import { earth, sun } from '@lizard-isana/orb/models/earth-epv00';
+import { AstroInstant } from '@lizard-isana/orb/time';
+
+const instant = AstroInstant.fromISO('2027-01-01T00:00:00Z');
+const frame = createRotatingFrame({ origin: sun, reference: earth, normalizeDistance: true });
+const position = frame.transform(earth.state(instant));
+const restored = frame.inverseTransform(position);
+
+const axes = frame.at(instant);
+const midpoint = axes.inverseTransform({ r: [0.5, 0, 0] });
+```
+
+- `origin` は `'earth'` などの中心名、または `name` と `state(instant)` を持つ天体です。
+  `reference` は原点から見た状態、または原点天体と同じ中心からの状態を返す天体です。
+  変換対象は名前付きの基準天体を中心にした状態でも指定できます。
+  各天体には同じ時刻の幾何学的な状態を km と km/s で与えます。天体名の自動検索は行いません。
+- +X は原点から基準天体へ、+Z は相対角運動量の方向へ向け、右手系になるように +Y を決めます。
+  相対速度が得られない場合は、前後30秒の位置を赤道 J2000 にそろえて差分を取ります。
+  前後の秒数は `differenceSeconds` で指定できます。両時刻の位置が必要です。
+  2天体が同じ位置にある場合や純粋な動径運動の場合は軸を決定できません。
+- `frame.transform(state)` は `state.t` を使います。戻り値は `r`、`t`、`center`、
+  `frame: 'rotating'` を持ち、既定の単位は `unit: 'kilometer'` です。
+  `normalizeDistance: true` ではその時刻の天体間距離で割り、`unit: 'dimensionless'` とします。
+  正逆ともに位置だけを変換します（`v: null`）。同じフレームの `inverseTransform(position)` で
+  元の中心と軸に戻せます。`{ t, r }` を直接与えた場合は設定した尺度で解釈し、
+  指定した原点を中心とする赤道 J2000 の状態を km で返します。
+- 同一時刻の複数の位置には `frame.at(instant)` を再利用できます。
+  その `transform` と `inverseTransform` は時刻が固定され、逆変換の入力は `{ r }` だけでも使えます。
+  時刻を明示した場合は入力と一致する必要があります。`axes.distanceKm` は天体間距離、
+  `axes.matrix` は原点からの赤道 J2000 ベクトルを共回転軸に移す回転行列です。
+  行列には原点の移動や距離の正規化を含みません。
+
 ### `@lizard-isana/orb/geodesy`
 
 このサブパスには純粋な WGS-84 測地/ECEF/ENU 変換があります。地点は緯度・経度を

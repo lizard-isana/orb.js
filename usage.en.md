@@ -336,6 +336,48 @@ The module also exports IAU 2006 precession, IAU 2000B nutation, IAU 1982
 sidereal rotation, angle constants, vector/matrix helpers, and legacy-body
 adapters. Unknown frames and unsupported transform paths throw.
 
+#### Rotating coordinates for a pair of bodies
+
+This example places the Sun at the origin and Earth at approximately
+`[1, 0, 0]`. The last line places a point halfway to Earth.
+
+```js
+import { createRotatingFrame } from '@lizard-isana/orb/frames';
+import { earth, sun } from '@lizard-isana/orb/models/earth-epv00';
+import { AstroInstant } from '@lizard-isana/orb/time';
+
+const instant = AstroInstant.fromISO('2027-01-01T00:00:00Z');
+const frame = createRotatingFrame({ origin: sun, reference: earth, normalizeDistance: true });
+const position = frame.transform(earth.state(instant));
+const restored = frame.inverseTransform(position);
+
+const axes = frame.at(instant);
+const midpoint = axes.inverseTransform({ r: [0.5, 0, 0] });
+```
+
+- `origin` accepts a center name such as `'earth'` or a named body with
+  `state(instant)`. The `reference` body supplies its state relative to the
+  origin or the same center as the origin body. The target may also be
+  relative to the named reference. Supply geometric states at the same
+  instant in km and km/s. No body lookup is performed.
+- +X points toward the reference. +Z follows relative angular momentum,
+  and +Y completes the right-handed axes. If relative velocity is missing,
+  the frame samples positions at ±30 seconds in equatorial J2000 axes.
+  Set `differenceSeconds` to change this half-step. Both samples must be
+  available. Coincident bodies and radial motion have no unique axes.
+- `frame.transform(state)` uses `state.t`. The result carries `r`, `t`,
+  `center`, `frame: 'rotating'` and `unit: 'kilometer'` by default.
+  `normalizeDistance: true` divides by the instantaneous separation and
+  sets `unit: 'dimensionless'`. Both directions return positions only
+  (`v: null`). Use the same frame's `inverseTransform(position)` to recover
+  the original center and axes. Raw `{ t, r }` uses the configured scale
+  and returns an origin-centered equatorial J2000 state in km.
+- Reuse `frame.at(instant)` across targets. Its `transform` and
+  `inverseTransform` use the fixed epoch, so a raw input may omit `t`.
+  An explicit time must match the input. `axes.distanceKm` gives the
+  separation. `axes.matrix` rotates origin-relative equatorial J2000
+  vectors into these axes without translation or scaling.
+
 ### `@lizard-isana/orb/geodesy`
 
 This subpath contains pure WGS-84 geodetic/ECEF/ENU conversions. Locations use

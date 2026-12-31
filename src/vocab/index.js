@@ -49,7 +49,7 @@ export const UNIT_DIMENSION = Object.freeze({
 export const FRAMES = tokenList(
   'equatorial-j2000', 'ecliptic-j2000', 'equatorial-mean-of-date',
   'equatorial-of-date', 'ecliptic-of-date', 'teme', 'ecef', 'enu',
-  'horizontal', 'geodetic-wgs84'
+  'horizontal', 'geodetic-wgs84', 'rotating'
 );
 
 export const CENTERS = tokenList('sun', 'earth', 'observer', 'barycenter', 'star');

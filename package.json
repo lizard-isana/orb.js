@@ -79,7 +79,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "test": "node test/run.js && node test/m1/core.mjs && node test/m2/core.mjs && node test/m3/core.mjs && node test/m4/core.mjs && node test/m5/core.mjs && node test/v32/interpolation.mjs && node test/v32/light-time.mjs && node test/v32/mean.mjs && node test/v32/vsop.mjs && node test/v32/vsop-layout.mjs && node test/v32/apparent-planets.mjs && node test/v32/accuracy.mjs && node test/m7/docs.mjs",
+    "test": "node test/run.js && node test/m1/core.mjs && node test/m2/core.mjs && node test/m3/core.mjs && node test/m4/core.mjs && node test/m5/core.mjs && node test/v32/interpolation.mjs && node test/v32/light-time.mjs && node test/v32/mean.mjs && node test/v32/vsop.mjs && node test/v32/vsop-layout.mjs && node test/v32/apparent-planets.mjs && node test/v32/accuracy.mjs && node test/v33/rotating.mjs && node test/m7/docs.mjs",
     "build": "rollup -c rollup.config.mjs && node tools/minify.mjs",
     "test:orbgraph": "node test/v32/replay.mjs",
     "bench": "node tools/bench.mjs",

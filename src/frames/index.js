@@ -74,3 +74,4 @@ export {
   adaptLegacyKepler,
   adaptLegacySatellite
 } from './adapters.js';
+export { createRotatingFrame } from './rotating.js';

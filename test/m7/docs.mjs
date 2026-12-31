@@ -75,6 +75,7 @@ test('English and Japanese guides publish the same structured surface', () => {
   }
   for (const token of [
     'AstroInstant',
+    'createRotatingFrame',
     'OrbCompatibility',
     'syntaxChecked',
     'Temporal.Instant',
@@ -220,6 +221,21 @@ test('documented examples execute against the exact tarball', () => {
       }
       console.log('observer-ok');
     `]), 'observer-ok');
+
+    for (const lang of ['en', 'ja']) {
+      const guide = fs.readFileSync(path.join(ROOT, 'usage.' + lang + '.md'), 'utf8');
+      const example = guide.split('```js\n').find(block => block.startsWith('import { createRotatingFrame }'));
+      assert.ok(example, 'missing rotating frame example');
+      assert.strictEqual(runNode(consumer, ['--input-type=module', '-e', example.split('```')[0] + `
+        import { norm, sub, scale } from '${PACKAGE_NAME}/frames';
+        if (norm(sub(position.r, [1, 0, 0])) > 1e-12 ||
+            norm(sub(restored.r, earth.state(instant).r)) > 1e-6 ||
+            norm(sub(midpoint.r, scale(restored.r, 0.5))) > 1e-6) {
+          throw new Error('rotating frame example failed');
+        }
+        console.log('rotating-ok');
+      `]), 'rotating-ok');
+    }
 
     assert.strictEqual(runNode(consumer, ['--input-type=module', '-e', `
       import { AstroInstant } from '${PACKAGE_NAME}/time';
